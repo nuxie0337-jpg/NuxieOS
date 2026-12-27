@@ -1,5 +1,5 @@
 ﻿New-Item -ItemType Directory -Force shots | Out-Null
-dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app | Out-Null
+dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app
 if ($LASTEXITCODE) { throw 'Build failed' }
 Copy-Item NuxieShell/Package/* package/ -Recurse
 Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {

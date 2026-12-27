@@ -389,7 +389,18 @@ internal sealed class StartMenuWindow : ShellWindow
         Deactivated += (_, _) => { _power.IsOpen = false; Hide(); };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
         Scan();
+        // Deactivated never fires if Windows refused the menu the focus, so also watch the foreground.
+        var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        watch.Tick += (_, _) =>
+        {
+            var now = Native.GetForegroundWindow();
+            if (_before == IntPtr.Zero) _before = now;
+            else if (now != _before && now != Handle && !_power.IsOpen) Hide();
+        };
+        IsVisibleChanged += (_, _) => { _before = IntPtr.Zero; watch.IsEnabled = IsVisible; };
     }
+
+    private IntPtr _before; // The foreground window just after the menu opened.
 
     private static UIElement Line() =>
         new Border { Height = 1, Margin = new Thickness(6, 4, 6, 4), Background = new SolidColorBrush(Color.FromArgb(60, 170, 195, 255)) };

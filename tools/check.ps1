@@ -58,6 +58,7 @@ Key 0x5B 0; Key 0x5B 2; Start-Sleep 5
 Shot start-menu
 Key 0x1B 0; Key 0x1B 2; Start-Sleep 2
 
+Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force
 foreach ($tab in 'processes', 'performance', 'startup', 'services') {
   $p = Start-Process $exe -ArgumentList '--app', 'taskmgr', $tab -PassThru
   Start-Sleep 14
@@ -70,6 +71,9 @@ foreach ($tab in 'processes', 'performance', 'startup', 'services') {
 $victim = Start-Process ping -ArgumentList '-t', '127.0.0.1' -WindowStyle Hidden -PassThru
 $p = Start-Process $exe -ArgumentList '--app', 'taskmgr' -PassThru
 Start-Sleep 9
+# Click into the search box.
+[W]::SetCursorPos(560, 158) | Out-Null
+[W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
 [System.Windows.Forms.SendKeys]::SendWait('ping'); Start-Sleep 2
 Shot taskmgr-search
 [System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1

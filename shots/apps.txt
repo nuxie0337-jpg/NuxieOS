@@ -1,2 +1,0 @@
-installed=True
-browser processes=10

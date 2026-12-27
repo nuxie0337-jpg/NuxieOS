@@ -25,13 +25,14 @@ internal static class Browser
                 "--user-data-dir=" + Path.Combine(Program.DataDir, "Browser"),
                 "--no-first-run", "--no-default-browser-check",
                 // The classic look of older Chrome versions.
-                "--classic-omnibox", "--classic-omnibox-border", "--compact-ui", "--custom-tab-shapes",
-                "--enable-features=CustomTabShapes",
-                "--disable-features=DownloadBubble,TabHoverCards,DisableLoadExtensionCommandLineSwitch",
+                "--classic-omnibox", "--classic-omnibox-border", "--compact-ui",
+                "--enable-features=SupermiumCustomTabs",
+                "--disable-features=DownloadBubble,TabHoverCards,PowerBookmarksSidePanel,DisableLoadExtensionCommandLineSwitch",
                 "--load-extension=" + Path.Combine(extensions, "theme") + "," + Path.Combine(extensions, "newtab")
             })
                 info.ArgumentList.Add(flag);
-            if (url != null) info.ArgumentList.Add(url);
+            // Named outright: on a first run the tab opens before the start page extension is ready.
+            info.ArgumentList.Add(url ?? new Uri(Path.Combine(extensions, "newtab", "newtab.html")).AbsoluteUri);
             Process.Start(info);
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Nuxie Браузер"); }

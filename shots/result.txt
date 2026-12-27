@@ -1,0 +1,19 @@
+﻿1 workarea default: 0,0,834,722
+2 rubber band + Ctrl+C: 
+2a foreground: C:\Windows\system32\wsl.exe
+2b second Ctrl+C: 
+2c Ctrl+A, Ctrl+C: 
+2d click one icon, Ctrl+C: 
+2e foreground: Nuxie Desktop
+3 after Delete on one icon, desktop: b.txt c.txt
+4 workarea sidebar left: 190,0,1024,722
+5 workarea floating: 0,0,1024,722
+6 floating position after drag: 360,144 (was 600,60)
+7 workarea docked right again: 0,0,834,722
+8 new folder by Ctrl+Shift+N: sub, Новая папка
+9 explorer alive: True
+10 settings look alive: True
+10 settings wallpaper alive: True
+10 settings sidebar alive: True
+10 settings windows alive: True
+11 shell processes: 3

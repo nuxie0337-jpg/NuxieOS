@@ -14,4 +14,12 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - shell: powershell
-        run: dotnet build NuxieShell/NuxieShell.csproj -c Release -r win-x64
+        run: ./tools/check.ps1
+      - if: always()
+        shell: powershell
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f shots
+          git commit -m "Windows 11 check results"
+          git push

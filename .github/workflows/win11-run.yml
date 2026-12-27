@@ -1,7 +1,7 @@
 name: Windows 11 scenario check
 on:
   push:
-    branches: [claude/nuxie-0.8-shots]
+    branches: [claude/nuxie-0.8]
   workflow_dispatch:
 jobs:
   check:

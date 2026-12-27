@@ -55,7 +55,7 @@ internal sealed class NetworkTray
         if (s.WiredUp) _menu.Items.Add(new MenuItem { Header = $"Проводная сеть: {s.WiredName}", IsEnabled = false });
         if (s.WifiPresent)
         {
-            _menu.Items.Add(Desktop.Item(s.WifiOn ? "Выключить Wi-Fi" : "Включить Wi-Fi", () => { Network.SetEnabled(!s.WifiOn); Update(); }));
+            _menu.Items.Add(DesktopWindow.Item(s.WifiOn ? "Выключить Wi-Fi" : "Включить Wi-Fi", () => { Network.SetEnabled(!s.WifiOn); Update(); }));
             if (s.WifiOn)
             {
                 _menu.Items.Add(new Separator());
@@ -66,14 +66,14 @@ internal sealed class NetworkTray
                     var here = n;
                     var mark = here.Ssid == s.Ssid ? "✓ " : "";
                     var lock_ = here.Secure ? " 🔒" : "";
-                    _menu.Items.Add(Desktop.Item($"{mark}{here.Ssid} ({here.Signal}%){lock_}", () => Connect(here)));
+                    _menu.Items.Add(DesktopWindow.Item($"{mark}{here.Ssid} ({here.Signal}%){lock_}", () => Connect(here)));
                 }
             }
         }
         else if (!s.WiredUp) _menu.Items.Add(new MenuItem { Header = "Сетевые адаптеры не найдены", IsEnabled = false });
         _menu.Items.Add(new Separator());
-        _menu.Items.Add(Desktop.Item("Обновить", Update));
-        _menu.Items.Add(Desktop.Item("Параметры сети Windows", () => Shell.Run("ms-settings:network-status")));
+        _menu.Items.Add(DesktopWindow.Item("Обновить", Update));
+        _menu.Items.Add(DesktopWindow.Item("Параметры сети Windows", () => Shell.Run("ms-settings:network-status")));
         _menu.PlacementTarget = Button;
         _menu.IsOpen = true;
     }
@@ -135,12 +135,12 @@ internal sealed class BatteryTray
         var active = Battery.ActivePlan();
         foreach (var (name, guid) in Battery.Plans)
         {
-            var item = Desktop.Item(name, () => { Battery.SetPlan(guid); Open(); });
+            var item = DesktopWindow.Item(name, () => { Battery.SetPlan(guid); Open(); });
             if (name == active) item.FontWeight = FontWeights.Bold;
             _menu.Items.Add(item);
         }
         _menu.Items.Add(new Separator());
-        _menu.Items.Add(Desktop.Item("Параметры батареи Windows", () => Shell.Run("ms-settings:batterysaver")));
+        _menu.Items.Add(DesktopWindow.Item("Параметры батареи Windows", () => Shell.Run("ms-settings:batterysaver")));
         _menu.PlacementTarget = Button;
         _menu.IsOpen = true;
     }

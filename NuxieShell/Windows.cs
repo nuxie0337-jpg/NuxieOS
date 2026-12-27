@@ -124,9 +124,9 @@ internal sealed class TaskbarWindow : ShellWindow
 
         // Network and battery are checked on their own, slower timer: each reading shells
         // out to netsh/powercfg, and doing that twice a second for no reason would be wasteful.
-        var tray = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        tray.Tick += (_, _) => RefreshTray();
-        tray.Start();
+        var trayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        trayTimer.Tick += (_, _) => RefreshTray();
+        trayTimer.Start();
         RefreshTray();
     }
 

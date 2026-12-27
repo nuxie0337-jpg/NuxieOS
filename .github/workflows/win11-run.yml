@@ -1,0 +1,17 @@
+name: Windows 11 check
+on:
+  push:
+    branches: [claude/nuxie-0.8]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - shell: powershell
+        run: dotnet build NuxieShell/NuxieShell.csproj -c Release -r win-x64

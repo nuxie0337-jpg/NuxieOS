@@ -27,7 +27,7 @@ jobs:
             $text = Get-Content $_.FullName -Raw -Encoding utf8
             Set-Content $_.FullName $text -Encoding utf8BOM -NoNewline
           }
-          Compress-Archive package/* NuxieOS-0.7.zip
+          Compress-Archive package/* NuxieOS-0.8.zip
       - name: Install and run without Explorer
         shell: pwsh
         run: |
@@ -105,10 +105,10 @@ jobs:
           if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          New-Item -ItemType Directory -Force screenshots/0.7 | Out-Null
-          Copy-Item shots/* screenshots/0.7/ -Force
-          git add -f screenshots/0.7
-          git commit -m "Add 0.7 test results [run $env:GITHUB_RUN_NUMBER]"
+          New-Item -ItemType Directory -Force screenshots/0.8 | Out-Null
+          Copy-Item shots/* screenshots/0.8/ -Force
+          git add -f screenshots/0.8
+          git commit -m "Add 0.8 test results [run $env:GITHUB_RUN_NUMBER]"
           git pull --rebase
           git push
       - name: Publish release
@@ -116,6 +116,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.7.0 *> $null
-          if ($LASTEXITCODE) { gh release create v0.7.0 NuxieOS-0.7.zip --title "Nuxie OS 0.7" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
-          else { gh release upload v0.7.0 NuxieOS-0.7.zip --clobber }
+          gh release view v0.8.0 *> $null
+          if ($LASTEXITCODE) { gh release create v0.8.0 NuxieOS-0.8.zip --title "Nuxie OS 0.8" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
+          else { gh release upload v0.8.0 NuxieOS-0.8.zip --clobber }

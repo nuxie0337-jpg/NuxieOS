@@ -48,6 +48,7 @@ internal static class Icons
     public static ImageSource Picture => Get("inetcpl.cpl", 58);
     public static ImageSource Page => Get("inetcpl.cpl", 14);
     public static ImageSource Browser => Get("inetcpl.cpl", 5);
+    public static ImageSource Personalize => Get("themecpl.dll", 0);
 
     // No Aero recycle bin or calculator survives in the system, so these two are drawn here.
     private static ImageSource _bin, _calc;

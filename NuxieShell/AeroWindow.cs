@@ -52,11 +52,15 @@ internal class AeroWindow : Window
         dock.Children.Add(bar);
         _body.Margin = new Thickness(6, 0, 6, 6);
         dock.Children.Add(_body);
+        var accent = Settings.Load().AccentColor();
+        Color Shade(double k) => k >= 0
+            ? Color.FromRgb((byte)(accent.R + (255 - accent.R) * k), (byte)(accent.G + (255 - accent.G) * k), (byte)(accent.B + (255 - accent.B) * k))
+            : Color.FromRgb((byte)(accent.R * (1 + k)), (byte)(accent.G * (1 + k)), (byte)(accent.B * (1 + k)));
         var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, Caption), MappingMode = BrushMappingMode.Absolute };
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(125, 150, 200), 0));
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(62, 84, 140), .5));
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(30, 45, 92), .52));
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(52, 72, 125), 1));
+        glass.GradientStops.Add(new GradientStop(Shade(.45), 0));
+        glass.GradientStops.Add(new GradientStop(Shade(.18), .5));
+        glass.GradientStops.Add(new GradientStop(Shade(0), .52));
+        glass.GradientStops.Add(new GradientStop(Shade(.15), 1));
         _frame = new Border { Background = glass, BorderBrush = new SolidColorBrush(Color.FromRgb(15, 22, 45)), BorderThickness = new Thickness(1), Child = dock };
         Content = _frame;
         _title.Text = title;

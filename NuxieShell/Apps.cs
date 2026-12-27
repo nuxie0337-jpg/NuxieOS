@@ -23,6 +23,7 @@ internal static class Apps
         new("paint", "Рисовалка", () => Icons.Paint, new[] { "mspaint.exe" }),
         new("taskmgr", "Диспетчер задач", () => Icons.TaskManager, new[] { "taskmgr.exe" }),
         new("control", "Панель управления", () => Icons.ControlPanel, new[] { "control.exe" }),
+        new("settings", "Персонализация", () => Icons.Personalize, new string[0]),
         new("system", "О системе", () => Icons.SystemInfo, new[] { "winver.exe", "msinfo32.exe" }),
         new("terminal", "Командная строка", () => Icons.Terminal, new[] { "cmd.exe", "wt.exe" }),
     });
@@ -69,7 +70,7 @@ internal static class Apps
         if (id == "terminal")
         {
             // The classic console host, not Windows Terminal, and no version banner.
-            Shell.Run("conhost.exe", "cmd.exe /k \"title Nuxie OS&cls&echo Nuxie OS 0.7\"");
+            Shell.Run("conhost.exe", "cmd.exe /k \"title Nuxie OS&cls&echo Nuxie OS 0.8\"");
             return;
         }
         try

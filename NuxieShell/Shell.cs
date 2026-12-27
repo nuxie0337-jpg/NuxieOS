@@ -231,7 +231,7 @@ internal sealed class Shell
             using var key = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
             if (key == null) continue;
             foreach (var name in key.GetValueNames())
-                if (key.GetValue(name) is string command && command.Length > 0)
+                if (key.GetValue(name) is string command && command.Length > 0 && Startup.Enabled(root, name))
                     Try(() => Process.Start(new ProcessStartInfo("cmd.exe", "/c start \"\" " + command)
                         { UseShellExecute = false, CreateNoWindow = true }));
         }

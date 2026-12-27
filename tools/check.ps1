@@ -58,25 +58,24 @@ Key 0x5B 0; Key 0x5B 2; Start-Sleep 5
 Shot start-menu
 Key 0x1B 0; Key 0x1B 2; Start-Sleep 2
 
-$w = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width
-$h = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
-Drag ($w - 188) 400 ($w - 260) 400
-Drag 600 ($h - 44) 600 ($h - 64)
-Shot resized
-Get-Content "$env:LOCALAPPDATA\NuxieShell\settings.json" | Set-Content shots/settings.json
-Drag ($w - $(((Get-Content shots/settings.json | ConvertFrom-Json).SidebarWidth) - 2)) 400 ($w - 190) 400
-Drag 600 ($h - $(((Get-Content shots/settings.json | ConvertFrom-Json).BarHeight) - 2)) 600 ($h - 46)
-
-'Привет из Nuxie OS!' | Set-Content "$env:USERPROFILE\Documents\hello.txt" -Encoding utf8
-foreach ($app in 'explorer', 'control', 'notepad', 'calc', 'taskmgr', 'bin', 'system', 'paint') {
-  $list = @('--app', $app)
-  if ($app -eq 'notepad') { $list += "$env:USERPROFILE\Documents\hello.txt" }
-  $p = Start-Process $exe -ArgumentList $list -PassThru
-  Start-Sleep 9
-  Shot "app-$app"
-  "$app alive=$(-not $p.HasExited)" | Add-Content shots/apps.txt
+foreach ($tab in 'processes', 'performance', 'startup', 'services') {
+  $p = Start-Process $exe -ArgumentList '--app', 'taskmgr', $tab -PassThru
+  Start-Sleep 14
+  Shot "taskmgr-$tab"
+  "$tab alive=$(-not $p.HasExited)" | Add-Content shots/apps.txt
   Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep 1
 }
+# Search for a test process and end it from the keyboard.
+$victim = Start-Process ping -ArgumentList '-t', '127.0.0.1' -WindowStyle Hidden -PassThru
+$p = Start-Process $exe -ArgumentList '--app', 'taskmgr' -PassThru
+Start-Sleep 9
+[System.Windows.Forms.SendKeys]::SendWait('ping'); Start-Sleep 2
+Shot taskmgr-search
+[System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1
+[System.Windows.Forms.SendKeys]::SendWait('{DEL}'); Start-Sleep 3
+"victim killed=$($victim.HasExited)" | Add-Content shots/apps.txt
+Shot taskmgr-killed
+Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 $log = "$env:LOCALAPPDATA\NuxieShell\log.txt"
 if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }

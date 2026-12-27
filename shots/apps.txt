@@ -1,8 +1,0 @@
-explorer alive=True
-control alive=True
-notepad alive=True
-calc alive=True
-taskmgr alive=True
-bin alive=True
-system alive=True
-paint alive=True

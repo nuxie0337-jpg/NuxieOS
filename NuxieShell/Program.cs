@@ -93,7 +93,7 @@ public static class Program
             "notepad" => new NotepadWindow(argument),
             "calc" => new CalculatorWindow(),
             "paint" => new PaintWindow(argument),
-            "taskmgr" => new TaskManagerWindow(),
+            "taskmgr" => new TaskManagerWindow(argument),
             "system" => new SystemWindow(),
             _ => new ControlPanelWindow()
         };

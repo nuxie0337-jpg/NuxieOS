@@ -259,45 +259,6 @@ internal sealed class PaintWindow : AeroWindow
     }
 }
 
-internal sealed class TaskManagerWindow : AeroWindow
-{
-    private sealed record Row(string Name, int Id, long Memory)
-    {
-        public override string ToString() => $"{Name,-34} {Id,7} {Memory / 1048576.0,9:0.0} МБ";
-    }
-
-    private readonly ListBox _list = new() { FontFamily = new FontFamily("Consolas"), BorderThickness = new Thickness(0) };
-
-    public TaskManagerWindow() : base("Диспетчер задач", Icons.TaskManager, 520, 440)
-    {
-        Body = Ui.WithTop(Ui.Bar(Ui.Button("Завершить процесс", Kill), Ui.Button("Обновить", Fill)), _list);
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        timer.Tick += (_, _) => Fill();
-        timer.Start();
-        Fill();
-    }
-
-    private void Fill()
-    {
-        var selected = (_list.SelectedItem as Row)?.Id;
-        var rows = Process.GetProcesses().Select(p =>
-        {
-            using (p) return new Row(p.ProcessName, p.Id, p.WorkingSet64);
-        }).OrderByDescending(r => r.Memory).ToList();
-        _list.ItemsSource = rows;
-        _list.SelectedItem = rows.FirstOrDefault(r => r.Id == selected);
-    }
-
-    private void Kill()
-    {
-        if (_list.SelectedItem is not Row row) return;
-        if (MessageBox.Show(this, $"Завершить {row.Name}?", "Диспетчер задач", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        try { using var p = Process.GetProcessById(row.Id); p.Kill(); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Диспетчер задач"); }
-        Fill();
-    }
-}
-
 internal sealed class SystemWindow : AeroWindow
 {
     public SystemWindow() : base("О системе", Icons.SystemInfo, 460, 320)

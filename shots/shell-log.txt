@@ -1,0 +1,9 @@
+2026-12-26T23:54:29 TEMP key=LeftCtrl sys=None mods=Control selected=3
+2026-12-26T23:54:29 TEMP key=C sys=None mods=Control selected=3
+2026-12-26T23:54:31 TEMP key=LeftCtrl sys=None mods=Control selected=3
+2026-12-26T23:54:31 TEMP key=A sys=None mods=Control selected=3
+2026-12-26T23:54:33 TEMP key=LeftCtrl sys=None mods=Control selected=3
+2026-12-26T23:54:33 TEMP key=C sys=None mods=Control selected=3
+2026-12-26T23:54:37 TEMP key=LeftCtrl sys=None mods=Control selected=1
+2026-12-26T23:54:37 TEMP key=C sys=None mods=Control selected=1
+2026-12-26T23:54:50 TEMP key=Delete sys=None mods=None selected=1

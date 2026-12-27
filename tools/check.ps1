@@ -56,7 +56,9 @@ Start-Sleep 4
 Shot desktop
 Key 0x5B 0; Key 0x5B 2; Start-Sleep 5
 Shot start-menu
-Key 0x1B 0; Key 0x1B 2; Start-Sleep 2
+# Close the menu with the orb, as a user would.
+[W]::SetCursorPos(28, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height - 23) | Out-Null
+[W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 3
 
 Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force
 foreach ($tab in 'processes', 'performance', 'startup', 'services') {

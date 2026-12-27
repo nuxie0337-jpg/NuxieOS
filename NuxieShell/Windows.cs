@@ -52,11 +52,14 @@ internal sealed class TaskbarWindow : ShellWindow
 
     private readonly Shell _shell;
     private readonly Border _tint = new() { IsHitTestVisible = false };
+    private NetworkTray _network;
+    private BatteryTray _battery;
 
     public void Apply()
     {
         var c = _shell.Settings.AccentColor();
         _tint.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(_shell.Settings.Tint, 0, 180), c.R, c.G, c.B));
+        _battery.Button.Visibility = _shell.Settings.ShowBattery && _battery.Visible ? Visibility.Visible : Visibility.Collapsed;
         // Buttons are rebuilt so that the label setting takes effect.
         _tasks.Children.Clear();
         _buttons.Clear();
@@ -86,7 +89,10 @@ internal sealed class TaskbarWindow : ShellWindow
 
         var tray = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 10, 0) };
         tray.Children.Add(Tray("Звук", () => Shell.Run("sndvol.exe")));
-        tray.Children.Add(Tray("Сеть", () => Shell.Run("rundll32.exe", "shell32.dll,Control_RunDLL ncpa.cpl")));
+        _battery = new BatteryTray { Button = { Visibility = Visibility.Collapsed } };
+        tray.Children.Add(_battery.Button);
+        _network = new NetworkTray(this);
+        tray.Children.Add(_network.Button);
         _clock.TextAlignment = TextAlignment.Center;
         _clock.Margin = new Thickness(10, 0, 0, 0);
         tray.Children.Add(_clock);
@@ -115,6 +121,20 @@ internal sealed class TaskbarWindow : ShellWindow
         timer.Tick += (_, _) => Update();
         timer.Start();
         Update();
+
+        // Network and battery are checked on their own, slower timer: each reading shells
+        // out to netsh/powercfg, and doing that twice a second for no reason would be wasteful.
+        var tray = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        tray.Tick += (_, _) => RefreshTray();
+        tray.Start();
+        RefreshTray();
+    }
+
+    private void RefreshTray()
+    {
+        _network.Update();
+        _battery.Update();
+        _battery.Button.Visibility = _shell.Settings.ShowBattery && _battery.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static GlassButton Tray(string text, Action click) =>

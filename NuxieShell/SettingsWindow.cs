@@ -167,6 +167,7 @@ internal sealed class SettingsWindow : AeroWindow
         Range(bar, "Высота", 36, 80, _s.BarHeight, (s, v) => s.BarHeight = v, " px");
         Check(bar, "Подписи на кнопках окон", _s.TaskLabels, (s, v) => s.TaskLabels = v);
         Check(bar, "Секунды в часах", _s.ClockSeconds, (s, v) => s.ClockSeconds = v);
+        Check(bar, "Значок батареи (только пока на компьютере есть батарея)", _s.ShowBattery, (s, v) => s.ShowBattery = v);
 
         var windows = Page("Окна программ");
         Check(windows, "Красить рамки и заголовки чужих окон в цвет оформления", _s.ThemeWindows, (s, v) => s.ThemeWindows = v);

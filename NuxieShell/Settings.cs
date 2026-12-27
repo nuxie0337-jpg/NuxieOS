@@ -52,6 +52,9 @@ public sealed class Settings
     public bool WindowJiggle { get; set; }
     public string LockScreen { get; set; } = "";
 
+    // Only ever shown when a battery is physically present; this just lets a laptop owner hide it.
+    public bool ShowBattery { get; set; } = true;
+
     public static readonly string[] AllGadgets = { "clock", "calendar", "slides", "system" };
 
     public IReadOnlyList<string> ShownGadgets() => (Gadgets ?? AllGadgets.ToList()).Where(AllGadgets.Contains).Distinct().ToList();

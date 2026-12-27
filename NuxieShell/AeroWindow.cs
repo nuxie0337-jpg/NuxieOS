@@ -168,4 +168,23 @@ internal class AeroWindow : Window
         dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return dialog.ShowDialog() == true && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
     }
+
+    // Same, but the characters are hidden -- for a Wi-Fi passphrase and the like.
+    public static string AskPassword(Window owner, string question)
+    {
+        var dialog = new AeroWindow(question, Icons.Page, 340, 140) { Owner = owner, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false };
+        var box = new PasswordBox { Margin = new Thickness(10, 10, 10, 8), Padding = new Thickness(3) };
+        var ok = new Button { Content = "ОК", Width = 80, IsDefault = true, Margin = new Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = "Отмена", Width = 80, IsCancel = true };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10, 0, 10, 10) };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var stack = new StackPanel();
+        stack.Children.Add(box);
+        stack.Children.Add(buttons);
+        dialog.Body = stack;
+        dialog.Loaded += (_, _) => box.Focus();
+        return dialog.ShowDialog() == true ? box.Password : null;
+    }
 }

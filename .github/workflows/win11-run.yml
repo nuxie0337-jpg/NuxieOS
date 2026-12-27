@@ -1,0 +1,65 @@
+name: Run release on Windows 11
+on:
+  push:
+    branches: [claude/win11-run]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run release and capture
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $os = Get-CimInstance Win32_OperatingSystem
+          "$($os.Caption) $($os.Version) $($os.OSArchitecture)" | Tee-Object shots/os.txt
+          gh release download v0.6.0 -p NuxieOS-0.6.zip
+          Expand-Archive NuxieOS-0.6.zip package
+          powershell -NoProfile -ExecutionPolicy Bypass -File package\Install.ps1 -Quiet
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class W {
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+          }
+          '@
+          [W]::SetProcessDPIAware() | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\shots\$name.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Key($vk, $up) { [W]::keybd_event($vk, 0, $up, [UIntPtr]::Zero) }
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+          Shot before
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep 3
+          Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--shell'
+          Start-Sleep 25
+          Shot desktop
+          Key 0x5B 0; Key 0x5B 2
+          Start-Sleep 6
+          Shot start-menu
+      - name: Save results
+        if: always()
+        shell: powershell
+        run: |
+          $log = "$env:LOCALAPPDATA\NuxieShell\log.txt"
+          if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f shots
+          git commit -m "Windows 11 run results"
+          git push

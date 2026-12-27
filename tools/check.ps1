@@ -117,6 +117,16 @@ Note "7 workarea docked right again: $([W]::WorkArea())"
 $p = Start-Process $exe -ArgumentList '--app', 'explorer', 'C:\testdir' -PassThru
 Start-Sleep 8; Calm
 Shot 09-explorer
+function Names { (Get-ChildItem C:\testdir | ForEach-Object Name) -join ', ' }
+RClick 256 293; Send '{DOWN 5}'; Send '{ENTER}'
+Note "8a after compress: $(Names)"
+RClick 256 316; Send '{DOWN 6}'; Send '{ENTER}'
+Note "8b after extract: $(Names); inside: $((Get-ChildItem C:\testdir\readme -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
+Click 693 177; Click 256 270
+Shot 17-preview
+Click 560 177; Send '{DOWN}'; Send '{ENTER}'
+Shot 18-icons
+Click 929 487; Shot 19-next-slide
 Send '^+n'
 Send '{ENTER}'
 Note "8 new folder by Ctrl+Shift+N: $((Get-ChildItem C:\testdir -Directory | ForEach-Object Name) -join ', ')"

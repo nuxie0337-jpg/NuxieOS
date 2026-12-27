@@ -603,6 +603,7 @@ internal sealed class ExplorerWindow : AeroWindow
         else if (_address.IsKeyboardFocused || _search.IsKeyboardFocused) return; // Typing keeps its usual keys.
         else if (key == Key.Delete) Delete(shift);
         else if (key == Key.F2) Rename();
+        else if (ctrl && key == Key.A) _list.SelectAll();
         else if (key == Key.Back) Travel(Here.Back, Here.Forward);
         else if (key == Key.Enter && Chosen.Count > 0) Open(Chosen[0]);
         else if (ctrl && key == Key.C) Clip(false);

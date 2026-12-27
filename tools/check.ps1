@@ -79,10 +79,11 @@ Shot 01-desktop
 Move-To 420 690; Mouse 2; Move-To 200 300; Move-To 2 2; Shot 02-band; Mouse 4; Start-Sleep 1
 [System.Windows.Forms.Clipboard]::Clear()
 Send '^c'
-Note "2 rubber band + Ctrl+C: $((Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ')"
+function Clip-Names { ([System.Windows.Forms.Clipboard]::GetFileDropList() | ForEach-Object { Split-Path $_ -Leaf }) -join ' ' }
+Note "2 rubber band + Ctrl+C: $(Clip-Names)"
 Shot 03-selected
 Note "2a foreground: $([W]::Front())"
-function Clip-Names { "[$((Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ')] formats: $(([System.Windows.Forms.Clipboard]::GetDataObject().GetFormats()) -join ',')" }
+function Clip-Names { ([System.Windows.Forms.Clipboard]::GetFileDropList() | ForEach-Object { Split-Path $_ -Leaf }) -join ' ' }
 Send '^c'; Note "2b second Ctrl+C: $(Clip-Names)"
 Send '^a'; Send '^c'; Note "2c Ctrl+A, Ctrl+C: $(Clip-Names)"
 Click 142 120; Send '^c'; Note "2d click one icon, Ctrl+C: $(Clip-Names)"
@@ -132,5 +133,17 @@ foreach ($tab in 'look', 'wallpaper', 'sidebar', 'windows') {
   Note "10 settings $tab alive: $(-not $p.HasExited)"
   Stop-Process -Id $p.Id -Force
 }
+$before = [W]::WorkArea()
+Set-Setting @{ SidebarFloating = $true; FloatX = 500; FloatY = 80; SidebarOnTop = $false; SlidesAsWallpaper = $true }
+Get-Process NuxieShell | Stop-Process -Force; Start-Sleep 3
+Start-Process $exe -ArgumentList '--shell'; Start-Sleep 15; Calm
+Note "12 after restart, floating not on top: workarea $([W]::WorkArea()) (docked was $before)"
+Shot 15-after-restart
+# Slide buttons on the floating sidebar, then ZIP and preview in the explorer.
+$p = Start-Process $exe -ArgumentList '--app', 'explorer', 'C:\testdir' -PassThru
+Start-Sleep 8; Calm
+Send '^a'
+Shot 16-explorer-selected
+Stop-Process -Id $p.Id -Force
 Note "11 shell processes: $(@(Get-Process NuxieShell).Count)"
 if (Test-Path "$data\log.txt") { Copy-Item "$data\log.txt" shots/shell-log.txt }

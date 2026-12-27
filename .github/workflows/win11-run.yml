@@ -42,6 +42,10 @@ jobs:
           }
           function Key($vk, $up) { [W]::keybd_event($vk, 0, $up, [UIntPtr]::Zero) }
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+          New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
+          New-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Name DisablePrivacyExperience -Value 1 -PropertyType DWord -Force | Out-Null
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker, msoobe -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "closing $($_.Name)"; Stop-Process -Id $_.Id -Force }
+          Start-Sleep 5
           Shot before
           Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0
           Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue

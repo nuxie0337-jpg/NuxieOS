@@ -23,6 +23,9 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   [DllImport("user32.dll", EntryPoint="SystemParametersInfoW")] public static extern bool Spi(uint a, uint p, ref RECT r, uint f);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string Front() { var s = new System.Text.StringBuilder(200); GetWindowText(GetForegroundWindow(), s, 200); return s.ToString(); }
   public static string WorkArea() { var r = new RECT(); Spi(0x30, 0, ref r, 0); return r.L + "," + r.T + "," + r.R + "," + r.B; }
 }
 '@
@@ -78,6 +81,12 @@ Move-To 420 690; Mouse 2; Move-To 200 300; Move-To 2 2; Shot 02-band; Mouse 4; S
 Send '^c'
 Note "2 rubber band + Ctrl+C: $((Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ')"
 Shot 03-selected
+Note "2a foreground: $([W]::Front())"
+function Clip-Names { (Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ' }
+Send '^c'; Note "2b second Ctrl+C: $(Clip-Names)"
+Send '^a'; Send '^c'; Note "2c Ctrl+A, Ctrl+C: $(Clip-Names)"
+Click 142 120; Send '^c'; Note "2d click one icon, Ctrl+C: $(Clip-Names)"
+Note "2e foreground: $([W]::Front())"
 RClick 500 300; Shot 04-empty-menu; Send '{ESC}'
 # Right click the first file icon (second column).
 RClick 142 50; Shot 05-icon-menu; Send '{ESC}'

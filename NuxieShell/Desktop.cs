@@ -199,8 +199,10 @@ internal sealed class DesktopWindow : ShellWindow
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
         e.Handled = true;
-        var copy = (e.KeyStates & DragDropKeyStates.ControlKey) != 0;
-        FileActions.Try(() => FileActions.Transfer(files, folder, !copy));
+        // Letting icons go on the desktop itself must not move shared shortcuts into the user's folder.
+        if (folder == Desktop && (e.KeyStates & DragDropKeyStates.ControlKey) == 0)
+            files = files.Where(f => !Folders.Contains(Path.GetDirectoryName(f), StringComparer.OrdinalIgnoreCase)).ToArray();
+        FileActions.Drop(files, folder, e.KeyStates);
     }
 
     private void Select(Tile only)

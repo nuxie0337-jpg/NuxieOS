@@ -23,7 +23,10 @@ internal class AeroWindow : Window
     {
         Title = title;
         Icon = icon;
-        Width = width; Height = height; MinWidth = 260; MinHeight = 180;
+        // Never larger than the free part of the screen, or the edges end up out of reach.
+        MinWidth = 260; MinHeight = 180;
+        Width = Math.Min(width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(height, SystemParameters.WorkArea.Height);
         WindowStyle = WindowStyle.None;
         FontFamily = new FontFamily("Segoe UI");
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

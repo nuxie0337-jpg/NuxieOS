@@ -74,6 +74,7 @@ internal sealed class ExplorerWindow : AeroWindow
     private string _sort = "Name";
     private bool _descending, _icons;
     private Point? _press;
+    private GridViewColumn _where;
 
     private Place Here => (Place)((TabItem)_tabs.SelectedItem).Tag;
     private string Current => Here.Path;
@@ -264,9 +265,10 @@ internal sealed class ExplorerWindow : AeroWindow
         _tree.Items.Add(Node("Изображения", F(Environment.SpecialFolder.MyPictures), Icons.Picture));
         _tree.Items.Add(Node("Музыка", F(Environment.SpecialFolder.MyMusic), Icons.Get("wmploc.dll", 19)));
         var computer = Node(Computer, Computer, Icons.Computer);
-        computer.IsExpanded = true;
+        // The drives go in first: expanding before that would look for a folder called "Компьютер".
         computer.Items.Clear();
         foreach (var drive in DriveInfo.GetDrives()) computer.Items.Add(Node(drive.Name, drive.Name, Icons.Drive));
+        computer.IsExpanded = true;
         _tree.Items.Add(computer);
         var bin = new TreeViewItem { Header = TreeHeader("Корзина", Icons.RecycleBin) };
         bin.PreviewMouseLeftButtonUp += (_, _) => Apps.Start("bin");
@@ -392,6 +394,7 @@ internal sealed class ExplorerWindow : AeroWindow
             "Size" => e => e.Size,
             _ => e => e.Name
         };
+        if (_where != null) _where.Width = _searching != null ? 200 : 0;
         var folders = _entries.OrderByDescending(e => e.IsFolder);
         _list.ItemsSource = (_descending ? folders.ThenByDescending(key) : folders.ThenBy(key)).ToList();
         Selection();
@@ -442,7 +445,7 @@ internal sealed class ExplorerWindow : AeroWindow
         grid.Columns.Add(Column("Изменён", "Modified", 125, null, new Binding("Modified") { StringFormat = "dd.MM.yyyy HH:mm" }));
         grid.Columns.Add(Column("Тип", "Type", 120, null, new Binding("Type")));
         grid.Columns.Add(Column("Размер", "Size", 80, null, new Binding("SizeText")));
-        grid.Columns.Add(Column("Папка", "Name", 200, null, new Binding("Where"))); // Useful for search results.
+        grid.Columns.Add(_where = Column("Папка", "Name", 0, null, new Binding("Where"))); // Shown for search results.
         _list.View = grid;
     }
 
@@ -625,11 +628,7 @@ internal sealed class ExplorerWindow : AeroWindow
     {
         if (folder == null || folder == Computer || e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
         e.Handled = true;
-        // As in Explorer: the same drive moves, another drive copies; Ctrl and Shift override.
-        var move = string.Equals(Path.GetPathRoot(files[0]), Path.GetPathRoot(folder), StringComparison.OrdinalIgnoreCase);
-        if ((e.KeyStates & DragDropKeyStates.ControlKey) != 0) move = false;
-        if ((e.KeyStates & DragDropKeyStates.ShiftKey) != 0) move = true;
-        FileActions.Try(() => FileActions.Transfer(files, folder, move));
+        FileActions.Drop(files, folder, e.KeyStates);
         Fill(true);
     }
 }

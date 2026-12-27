@@ -53,6 +53,16 @@ internal static class FileActions
         FileOps.Run(move ? FileOps.Move : FileOps.Copy, list, folder, (ushort)(sameFolder ? 0x48 : 0x40));
     }
 
+    // As in Explorer: the same drive moves, another drive copies; Ctrl and Shift override.
+    public static void Drop(string[] files, string folder, DragDropKeyStates keys)
+    {
+        if (files.Length == 0) return;
+        var move = string.Equals(Path.GetPathRoot(files[0]), Path.GetPathRoot(folder), StringComparison.OrdinalIgnoreCase);
+        if ((keys & DragDropKeyStates.ControlKey) != 0) move = false;
+        if ((keys & DragDropKeyStates.ShiftKey) != 0) move = true;
+        Try(() => Transfer(files, folder, move));
+    }
+
     // To the recycle bin unless permanent; Windows warns before anything is lost for good.
     public static void Delete(IReadOnlyCollection<string> paths, bool permanent = false)
     {

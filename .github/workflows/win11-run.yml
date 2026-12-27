@@ -5,21 +5,25 @@ on:
 permissions:
   contents: write
 jobs:
-  check:
+  probe:
     runs-on: windows-11-arm
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
       - shell: powershell
-        run: ./tools/check.ps1
-      - if: always()
-        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          gh api repos/win32ss/supermium/releases/latest --jq '{tag_name, published_at, assets: [.assets[] | {name, size, digest, browser_download_url}]}' | Set-Content shots/supermium.json
+          gh api repos/win32ss/supermium --jq '.license.spdx_id' | Add-Content shots/supermium-license.txt
+          $a = (Get-Content shots/supermium.json -Raw | ConvertFrom-Json).assets | Where-Object name -like '*_64_nonsetup.zip' | Select-Object -First 1
+          Invoke-WebRequest $a.browser_download_url -OutFile s.zip -UseBasicParsing
+          (Get-FileHash s.zip).Hash | Set-Content shots/supermium-hash.txt
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::OpenRead("$PWD\s.zip").Entries.FullName | Where-Object { $_ -match 'chrome.exe|LICENSE|initial_pref|master_pref' -or ($_ -split '/').Count -le 2 } | Select-Object -First 80 | Set-Content shots/supermium-files.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f shots
-          git commit -m "Windows 11 check results"
+          git commit -m "Supermium release info"
           git push

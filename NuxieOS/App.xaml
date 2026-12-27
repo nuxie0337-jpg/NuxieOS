@@ -1,0 +1,34 @@
+<Application x:Class="NuxieOS.App"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ StartupUri="MainWindow.xaml">
+ <Application.Resources>
+  <SolidColorBrush x:Key="NuxieText" Color="#FFF7FBFF"/>
+  <Style x:Key="GlassButton" TargetType="Button">
+   <Setter Property="Foreground" Value="#FFF7FBFF"/>
+   <Setter Property="Background" Value="#553A79B9"/>
+   <Setter Property="BorderBrush" Value="#AADDFFFF"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="12,7"/>
+   <Setter Property="Margin" Value="3"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border x:Name="bd" CornerRadius="6" Background="{TemplateBinding Background}"
+             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="bd" Property="Background" Value="#997DC7F1"/>
+       <Setter TargetName="bd" Property="BorderBrush" Value="#FFF5FDFF"/>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+       <Setter TargetName="bd" Property="Background" Value="#AA24558D"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+ </Application.Resources>
+</Application>

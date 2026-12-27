@@ -1,0 +1,201 @@
+<Window x:Class="NuxieOS.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Nuxie OS" Width="1360" Height="820" MinWidth="980" MinHeight="620"
+ WindowStartupLocation="CenterScreen" Background="#FF061A3C"
+ FontFamily="Segoe UI" Foreground="#FFF4F8FF"
+ UseLayoutRounding="True" SnapsToDevicePixels="True">
+ <Window.Resources>
+  <SolidColorBrush x:Key="MidnightGlass" Color="#D90A2345"/>
+  <Style x:Key="GlassButton" TargetType="Button">
+   <Setter Property="Foreground" Value="#FFF4F8FF"/>
+   <Setter Property="Background" Value="#553A79B9"/>
+   <Setter Property="BorderBrush" Value="#80B9E6FF"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="12,7"/>
+   <Setter Property="Margin" Value="3"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="Button">
+     <Border x:Name="bd" CornerRadius="5" Background="{TemplateBinding Background}"
+             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Setter TargetName="bd" Property="Background" Value="#997DC7F1"/>
+       <Setter TargetName="bd" Property="BorderBrush" Value="#FFE7F8FF"/>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+       <Setter TargetName="bd" Property="Background" Value="#CC164B80"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Style>
+ </Window.Resources>
+
+ <Grid x:Name="Root" ClipToBounds="True">
+  <Image x:Name="DesktopWallpaper" Stretch="UniformToFill"/>
+  <Rectangle Fill="#17020D24"/>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="SidebarColumn" Width="0"/></Grid.ColumnDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="66"/></Grid.RowDefinitions>
+
+   <Grid Grid.Column="0" Grid.Row="0">
+    <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14">
+     <Button Style="{StaticResource GlassButton}" Width="98" Height="76" Click="OpenComputer_Click">
+      <StackPanel><TextBlock Text="▣" FontSize="26" HorizontalAlignment="Center"/>
+       <TextBlock Text="Компьютер" FontSize="12"/></StackPanel>
+     </Button>
+     <Button Style="{StaticResource GlassButton}" Width="98" Height="76" Click="OpenRecycle_Click">
+      <StackPanel><TextBlock Text="♲" FontSize="26" HorizontalAlignment="Center"/>
+       <TextBlock Text="Корзина" FontSize="12"/></StackPanel>
+     </Button>
+     <Button Style="{StaticResource GlassButton}" Width="98" Height="76" Click="ControlCenter_Click">
+      <StackPanel><TextBlock Text="◈" FontSize="26" HorizontalAlignment="Center"/>
+       <TextBlock Text="Nuxie Control" FontSize="11"/>
+       <TextBlock Text="Center" FontSize="11"/></StackPanel>
+     </Button>
+    </StackPanel>
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,30">
+     <TextBlock Text="Nuxie OS" FontSize="34" FontWeight="Light" HorizontalAlignment="Center">
+      <TextBlock.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="1" Opacity=".55"/></TextBlock.Effect>
+     </TextBlock>
+     <TextBlock Text="MIDNIGHT AERO" FontSize="10" HorizontalAlignment="Center" Opacity=".8"/>
+    </StackPanel>
+   </Grid>
+
+   <Border x:Name="Sidebar" Grid.Column="1" Grid.RowSpan="2" Background="#D90A2345"
+           BorderBrush="#80B9E6FF" BorderThickness="1,0,0,0" Visibility="Collapsed">
+    <Grid Margin="9">
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <TextBlock Text="Nuxie Sidebar" FontSize="16" FontWeight="SemiBold" Margin="4,7,4,12"/>
+     <StackPanel Grid.Row="1">
+      <TextBlock Text="QUICK LAUNCH" FontSize="10" Opacity=".8" Margin="4"/>
+      <Button Content="🌐  Браузер" Style="{StaticResource GlassButton}" Click="Browser_Click"/>
+      <Button Content="⚙  Control Center" Style="{StaticResource GlassButton}" Click="ControlCenter_Click"/>
+     </StackPanel>
+     <StackPanel Grid.Row="2" VerticalAlignment="Top">
+      <Border Background="#99305278" BorderBrush="#80B9E6FF" BorderThickness="1" CornerRadius="7" Padding="9" Margin="0,10">
+       <StackPanel><TextBlock Text="ЧАСЫ" FontSize="10" Opacity=".8"/>
+        <TextBlock x:Name="SideClock" Text="--:--" FontSize="32" HorizontalAlignment="Center" Margin="0,10"/>
+        <TextBlock x:Name="SideDate" FontSize="11" HorizontalAlignment="Center"/></StackPanel>
+      </Border>
+      <Border Background="#99305278" BorderBrush="#80B9E6FF" BorderThickness="1" CornerRadius="7" Padding="8">
+       <StackPanel><TextBlock Text="ФОТОРАМКА" FontSize="10" Opacity=".8"/>
+        <Image x:Name="SidebarWallpaper" Height="112" Stretch="UniformToFill" Margin="0,7"/>
+        <TextBlock Text="Nuxie collection" FontSize="10"/></StackPanel>
+      </Border>
+     </StackPanel>
+    </Grid>
+   </Border>
+
+   <!-- Compact Midnight Aero taskbar: 66px at 1080p, orb inset 14px. -->
+   <Border Grid.Row="1" Grid.Column="0" x:Name="Taskbar"
+           Background="#D9081B36" BorderBrush="#A8A9DFFF" BorderThickness="0,1,0,0">
+    <Grid>
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="70"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+     </Grid.ColumnDefinitions>
+     <Button Grid.Column="0" Width="52" Height="52" Margin="10,0,0,0" Padding="0"
+             Background="Transparent" BorderThickness="0" Click="Start_Click"
+             ToolTip="Nuxie Start" Cursor="Hand">
+      <Button.Template>
+       <ControlTemplate TargetType="Button">
+        <Grid Width="52" Height="52">
+         <Image x:Name="OrbNormal" Source="Assets/StartOrb-Normal.png" Stretch="Uniform"/>
+         <Image x:Name="OrbHover" Source="Assets/StartOrb-Hover.png" Stretch="Uniform" Visibility="Collapsed"/>
+         <Image x:Name="OrbPressed" Source="Assets/StartOrb-Pressed.png" Stretch="Uniform" Visibility="Collapsed"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True">
+          <Setter TargetName="OrbNormal" Property="Visibility" Value="Collapsed"/>
+          <Setter TargetName="OrbHover" Property="Visibility" Value="Visible"/>
+         </Trigger>
+         <Trigger Property="IsPressed" Value="True">
+          <Setter TargetName="OrbNormal" Property="Visibility" Value="Collapsed"/>
+          <Setter TargetName="OrbHover" Property="Visibility" Value="Collapsed"/>
+          <Setter TargetName="OrbPressed" Property="Visibility" Value="Visible"/>
+         </Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Button.Template>
+     </Button>
+
+     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
+      <Button Style="{StaticResource GlassButton}" Width="48" Height="48" Margin="2,8" Padding="2"
+              ToolTip="Браузер" Click="Browser_Click"><TextBlock Text="◉" FontSize="25"/></Button>
+      <Button Style="{StaticResource GlassButton}" Width="48" Height="48" Margin="2,8" Padding="2"
+              ToolTip="Проводник" Click="OpenComputer_Click"><TextBlock Text="▰" FontSize="24"/></Button>
+      <Button Style="{StaticResource GlassButton}" Width="48" Height="48" Margin="2,8" Padding="2"
+              ToolTip="Nuxie Control Center" Click="ControlCenter_Click"><TextBlock Text="⚙" FontSize="23"/></Button>
+     </StackPanel>
+
+     <Border Grid.Column="2" Margin="8,12,8,12" Background="#331A4770"
+             BorderBrush="#335DA7D8" BorderThickness="1" CornerRadius="5">
+      <TextBlock Text="Nuxie OS" VerticalAlignment="Center" Margin="12,0"
+                 FontSize="12" Foreground="#FFDCEEFF" Opacity=".85"/>
+     </Border>
+
+     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,15,0">
+      <TextBlock Text="⌃" FontSize="16" Margin="5,0" VerticalAlignment="Center"/>
+      <TextBlock Text="◈" FontSize="15" Margin="5,0" VerticalAlignment="Center"/>
+      <TextBlock Text="◖" FontSize="15" Margin="5,0" VerticalAlignment="Center"/>
+      <TextBlock x:Name="TaskClock" VerticalAlignment="Center" Margin="10,0,2,0"
+                 FontSize="13" TextAlignment="Right"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+  </Grid>
+
+  <!-- Start menu layout intentionally follows the approved Vista-style two-column concept. -->
+  <Popup x:Name="StartPopup" Placement="Top" PlacementTarget="{Binding ElementName=StartButtonAnchor}"
+         StaysOpen="False" AllowsTransparency="True" PopupAnimation="None">
+   <Border Width="492" Height="486" Background="#F20A2545"
+           BorderBrush="#C0C7EDFF" BorderThickness="1" CornerRadius="8" Padding="8">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="1.08*"/><ColumnDefinition Width=".92*"/></Grid.ColumnDefinitions>
+     <Border Grid.Column="0" Background="#A5091D35" CornerRadius="5" Padding="8">
+      <DockPanel>
+       <StackPanel DockPanel.Dock="Bottom">
+        <TextBox x:Name="StartSearchBox" Height="30" Padding="8,4" Margin="0,8,0,0"
+                 VerticalContentAlignment="Center" Text="Поиск программ и файлов"
+                 Foreground="#FF64788E" KeyDown="StartSearchBox_KeyDown"/>
+        <Button Content="⏻  Завершение работы" Style="{StaticResource GlassButton}"
+                HorizontalAlignment="Stretch" Click="Close_Click"/>
+       </StackPanel>
+       <StackPanel>
+        <TextBlock Text="Программы" FontSize="17" FontWeight="SemiBold" Margin="5,3,5,10"/>
+        <Button Content="🌐  Браузер" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left" Click="Browser_Click"/>
+        <Button Content="▰  Проводник" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left" Click="OpenComputer_Click"/>
+        <Button Content="✉  Почта" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+        <Button Content="▶  Медиаплеер" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+        <Button Content="▤  Блокнот" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+        <Button Content="◈  Nuxie Control Center" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left" Click="ControlCenter_Click"/>
+        <Separator Margin="4,12" Background="#557FB8E5"/>
+        <Button Content="Все программы  ›" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+       </StackPanel>
+      </DockPanel>
+     </Border>
+     <StackPanel Grid.Column="1" Margin="10,8,5,8">
+      <TextBlock Text="Nuxie OS" FontSize="23" FontWeight="Light" Margin="3,0,3,15"/>
+      <Button Content="Документы" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+      <Button Content="Изображения" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+      <Button Content="Музыка" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+      <Button Content="Компьютер" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left" Click="OpenComputer_Click"/>
+      <Separator Margin="4,10" Background="#557FB8E5"/>
+      <Button Content="Панель управления Nuxie" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left" Click="ControlCenter_Click"/>
+      <Button Content="Устройства" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+      <Button Content="Программы по умолчанию" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+      <Button Content="Справка и поддержка" Style="{StaticResource GlassButton}" HorizontalContentAlignment="Left"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+  </Popup>
+  <Button x:Name="StartButtonAnchor" Visibility="Collapsed" Width="1" Height="1"/>
+ </Grid>
+</Window>

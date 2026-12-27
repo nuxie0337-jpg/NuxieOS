@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
+using System.Windows.Threading;
 
 namespace NuxieShell;
 
@@ -23,7 +24,10 @@ internal class AeroWindow : Window
     {
         Title = title;
         Icon = icon;
-        Width = width; Height = height; MinWidth = 260; MinHeight = 180;
+        // Never larger than the free part of the screen, or the edges end up out of reach.
+        MinWidth = 260; MinHeight = 180;
+        Width = Math.Min(width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(height, SystemParameters.WorkArea.Height);
         WindowStyle = WindowStyle.None;
         FontFamily = new FontFamily("Segoe UI");
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -52,17 +56,50 @@ internal class AeroWindow : Window
         dock.Children.Add(bar);
         _body.Margin = new Thickness(6, 0, 6, 6);
         dock.Children.Add(_body);
+        var accent = Settings.Load().AccentColor();
+        Color Shade(double k) => k >= 0
+            ? Color.FromRgb((byte)(accent.R + (255 - accent.R) * k), (byte)(accent.G + (255 - accent.G) * k), (byte)(accent.B + (255 - accent.B) * k))
+            : Color.FromRgb((byte)(accent.R * (1 + k)), (byte)(accent.G * (1 + k)), (byte)(accent.B * (1 + k)));
         var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, Caption), MappingMode = BrushMappingMode.Absolute };
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(125, 150, 200), 0));
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(62, 84, 140), .5));
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(30, 45, 92), .52));
-        glass.GradientStops.Add(new GradientStop(Color.FromRgb(52, 72, 125), 1));
+        glass.GradientStops.Add(new GradientStop(Shade(.45), 0));
+        glass.GradientStops.Add(new GradientStop(Shade(.18), .5));
+        glass.GradientStops.Add(new GradientStop(Shade(0), .52));
+        glass.GradientStops.Add(new GradientStop(Shade(.15), 1));
         _frame = new Border { Background = glass, BorderBrush = new SolidColorBrush(Color.FromRgb(15, 22, 45)), BorderThickness = new Thickness(1), Child = dock };
         Content = _frame;
         _title.Text = title;
         Activated += (_, _) => _frame.Opacity = 1;
         Deactivated += (_, _) => _frame.Opacity = .9;
+
+        if (Settings.Load().WindowJiggle) SetUpJiggle();
     }
+
+    // A playful wobble while dragging, like a window on a spring. Cosmetic only, and only
+    // ever on Nuxie's own windows — there is no safe way to reach into someone else's.
+    private readonly RotateTransform _wobble = new();
+    private double _lastLeft;
+    private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromMilliseconds(90) };
+
+    private void SetUpJiggle()
+    {
+        _frame.RenderTransformOrigin = new Point(.5, 0);
+        _frame.RenderTransform = _wobble;
+        _settle.Tick += (_, _) => { _settle.Stop(); Spring(0); };
+        LocationChanged += (_, _) =>
+        {
+            if (WindowState != WindowState.Normal) return;
+            var delta = Left - _lastLeft;
+            _lastLeft = Left;
+            Spring(Math.Clamp(delta * 1.6, -14, 14));
+            _settle.Stop();
+            _settle.Start();
+        };
+        SourceInitialized += (_, _) => _lastLeft = Left;
+    }
+
+    private void Spring(double angle) =>
+        _wobble.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(angle, TimeSpan.FromMilliseconds(angle == 0 ? 260 : 90))
+        { EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = .6, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
 
     protected void SetTitle(string title) => Title = _title.Text = title;
 
@@ -130,5 +167,24 @@ internal class AeroWindow : Window
         dialog.Body = stack;
         dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
         return dialog.ShowDialog() == true && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
+    }
+
+    // Same, but the characters are hidden -- for a Wi-Fi passphrase and the like.
+    public static string AskPassword(Window owner, string question)
+    {
+        var dialog = new AeroWindow(question, Icons.Page, 340, 140) { Owner = owner, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false };
+        var box = new PasswordBox { Margin = new Thickness(10, 10, 10, 8), Padding = new Thickness(3) };
+        var ok = new Button { Content = "ОК", Width = 80, IsDefault = true, Margin = new Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = "Отмена", Width = 80, IsCancel = true };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10, 0, 10, 10) };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var stack = new StackPanel();
+        stack.Children.Add(box);
+        stack.Children.Add(buttons);
+        dialog.Body = stack;
+        dialog.Loaded += (_, _) => box.Focus();
+        return dialog.ShowDialog() == true ? box.Password : null;
     }
 }

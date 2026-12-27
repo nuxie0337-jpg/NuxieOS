@@ -269,7 +269,7 @@ internal sealed class SystemWindow : AeroWindow
         var stack = new StackPanel { Margin = new Thickness(20) };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
         head.Children.Add(Skin.Picture(Skin.Bitmap("orb_normal"), 56));
-        head.Children.Add(new TextBlock { Text = "Nuxie OS 0.7", FontSize = 26, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = "Nuxie OS 0.8", FontSize = 26, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         stack.Children.Add(head);
         foreach (var (name, value) in new[]
         {
@@ -300,6 +300,7 @@ internal sealed class ControlPanelWindow : AeroWindow
         Applet("Электропитание", "powercfg.cpl", 0, "powercfg.cpl");
         Applet("Свойства системы", "sysdm.cpl", 0, "sysdm.cpl");
         Applet("Свойства обозревателя", "inetcpl.cpl", 5, "inetcpl.cpl");
+        Add("Персонализация Nuxie", Icons.Personalize, () => Apps.Start("settings"));
         Add("Диспетчер устройств", Icons.Get("devmgr.dll", 5), () => Shell.Run("devmgmt.msc"));
         Add("Диспетчер задач", Icons.TaskManager, () => Apps.Start("taskmgr"));
         Add("О системе", Icons.SystemInfo, () => Apps.Start("system"));

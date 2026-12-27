@@ -15,6 +15,11 @@ internal static class Skin
 
     private static Brush Freeze(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
+    public static void Font(string family, params Window[] windows)
+    {
+        foreach (var window in windows) window.FontFamily = new FontFamily(string.IsNullOrWhiteSpace(family) ? "Segoe UI" : family);
+    }
+
     public static BitmapSource Bitmap(string name)
     {
         if (Cache.TryGetValue(name, out var found)) return found;

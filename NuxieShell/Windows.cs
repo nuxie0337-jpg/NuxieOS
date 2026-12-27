@@ -41,106 +41,6 @@ internal class ShellWindow : Window
         Native.SetWindowLongPtr(Handle, -20, (IntPtr)(Native.GetWindowLongPtr(Handle, -20).ToInt64() | flags));
 }
 
-internal sealed class DesktopWindow : ShellWindow
-{
-    private readonly WrapPanel _icons = new() { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Shell _shell;
-
-    public void Inset(double right, double bottom) => _icons.Margin = new Thickness(10, 10, right, bottom + 10);
-
-    public DesktopWindow(Shell shell) : base(false)
-    {
-        _shell = shell;
-        Title = "Nuxie Desktop";
-        var root = new Grid();
-        root.Children.Add(new Image { Source = Skin.Bitmap("wallpaper"), Stretch = Stretch.UniformToFill });
-        root.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(96, 2, 3, 14)) });
-        root.Children.Add(_icons);
-        Content = root;
-
-        var menu = new ContextMenu();
-        menu.Items.Add(Item("Обновить", Refresh));
-        menu.Items.Add(Item("Открыть папку рабочего стола", () => Apps.Start("explorer", Desktop)));
-        menu.Items.Add(Item("Боковая панель", shell.ToggleSidebar));
-        menu.Items.Add(Item("Диспетчер задач", () => Apps.Start("taskmgr")));
-        root.ContextMenu = menu;
-        Refresh();
-    }
-
-    private static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-
-    private static MenuItem Item(string text, Action click)
-    {
-        var item = new MenuItem { Header = text };
-        item.Click += (_, _) => click();
-        return item;
-    }
-
-    private void Refresh()
-    {
-        _icons.Children.Clear();
-        Add("Компьютер", Icons.Computer, () => Apps.Start("explorer"));
-        Add("Корзина", Icons.RecycleBin, () => Apps.Start("bin"));
-        foreach (var app in Apps.All.Where(x => x.Id != "explorer" && x.Id != "system"))
-            Add(app.Name, app.Icon(), () => Apps.Start(app.Id));
-        try
-        {
-            var folders = new[] { Desktop, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) };
-            foreach (var path in folders.Where(Directory.Exists).SelectMany(Directory.EnumerateFileSystemEntries).Take(60))
-            {
-                if ((File.GetAttributes(path) & FileAttributes.Hidden) != 0) continue;
-                // A shortcut to a replaced program is already covered by the Nuxie icon above.
-                if (Apps.Hidden(Path.GetFileNameWithoutExtension(path), path)) continue;
-                Add(Path.GetFileNameWithoutExtension(path), Icons.ForPath(path), () => Apps.Open(path));
-            }
-        }
-        catch (Exception ex) { Program.Log(ex.Message); }
-    }
-
-    private void Add(string name, ImageSource icon, Action open)
-    {
-        var picture = Skin.Picture(icon, 32);
-        var text = Skin.Label(name);
-        text.TextAlignment = TextAlignment.Center;
-        text.TextWrapping = TextWrapping.Wrap;
-        text.MaxHeight = 34;
-        var tile = new StackPanel();
-        tile.Children.Add(picture);
-        tile.Children.Add(text);
-        var box = new Border { Width = 88, Height = 80, Padding = new Thickness(4, 6, 4, 2), Child = tile, Background = Brushes.Transparent, CornerRadius = new CornerRadius(5) };
-        box.MouseEnter += (_, _) => box.Background = new SolidColorBrush(Color.FromArgb(70, 120, 160, 255));
-        box.MouseLeave += (_, _) => box.Background = Brushes.Transparent;
-        box.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) open(); };
-        _icons.Children.Add(box);
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        AddExStyle(0x80); // Tool window: hidden from Alt+Tab.
-        HwndSource.FromHwnd(Handle).AddHook(StayAtBottom);
-    }
-
-    private static IntPtr StayAtBottom(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
-    {
-        if (msg == 0x46) // WM_WINDOWPOSCHANGING
-        {
-            var pos = System.Runtime.InteropServices.Marshal.PtrToStructure<Native.WINDOWPOS>(l);
-            pos.insertAfter = (IntPtr)1;
-            pos.flags &= ~0x4u;
-            System.Runtime.InteropServices.Marshal.StructureToPtr(pos, l, false);
-        }
-        return IntPtr.Zero;
-    }
-
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
-    {
-        // Alt+F4 on the desktop must not leave the user without one.
-        e.Cancel = !Application.Current.Dispatcher.HasShutdownStarted;
-        base.OnClosing(e);
-    }
-}
-
 internal sealed class TaskbarWindow : ShellWindow
 {
     private readonly StackPanel _tasks = new() { Orientation = Orientation.Horizontal };
@@ -150,8 +50,25 @@ internal sealed class TaskbarWindow : ShellWindow
 
     public void Scale(double s) => _content.LayoutTransform = new ScaleTransform(s, s);
 
+    private readonly Shell _shell;
+    private readonly Border _tint = new() { IsHitTestVisible = false };
+    private NetworkTray _network;
+    private BatteryTray _battery;
+
+    public void Apply()
+    {
+        var c = _shell.Settings.AccentColor();
+        _tint.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(_shell.Settings.Tint, 0, 180), c.R, c.G, c.B));
+        _battery.Button.Visibility = _shell.Settings.ShowBattery && _battery.Visible ? Visibility.Visible : Visibility.Collapsed;
+        // Buttons are rebuilt so that the label setting takes effect.
+        _tasks.Children.Clear();
+        _buttons.Clear();
+        Update();
+    }
+
     public TaskbarWindow(Shell shell) : base(true)
     {
+        _shell = shell;
         Title = "Nuxie Taskbar";
         Topmost = true;
         var dock = new DockPanel();
@@ -172,7 +89,10 @@ internal sealed class TaskbarWindow : ShellWindow
 
         var tray = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 10, 0) };
         tray.Children.Add(Tray("Звук", () => Shell.Run("sndvol.exe")));
-        tray.Children.Add(Tray("Сеть", () => Shell.Run("rundll32.exe", "shell32.dll,Control_RunDLL ncpa.cpl")));
+        _battery = new BatteryTray { Button = { Visibility = Visibility.Collapsed } };
+        tray.Children.Add(_battery.Button);
+        _network = new NetworkTray(this);
+        tray.Children.Add(_network.Button);
         _clock.TextAlignment = TextAlignment.Center;
         _clock.Margin = new Thickness(10, 0, 0, 0);
         tray.Children.Add(_clock);
@@ -188,7 +108,9 @@ internal sealed class TaskbarWindow : ShellWindow
 
         _content = dock;
         var root = new Grid();
-        root.Children.Add(new Frame9("taskbar", 1) { Child = dock });
+        root.Children.Add(new Frame9("taskbar", 1));
+        root.Children.Add(_tint); // The tint lies on the glass, under the buttons.
+        root.Children.Add(dock);
         var grip = Grip.Create(Cursors.SizeNS, () => shell.Resize(bar: Grip.Bottom(this) - Grip.Pointer(this).Y), shell.EndResize);
         grip.Height = 5;
         grip.VerticalAlignment = VerticalAlignment.Top;
@@ -199,6 +121,20 @@ internal sealed class TaskbarWindow : ShellWindow
         timer.Tick += (_, _) => Update();
         timer.Start();
         Update();
+
+        // Network and battery are checked on their own, slower timer: each reading shells
+        // out to netsh/powercfg, and doing that twice a second for no reason would be wasteful.
+        var trayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        trayTimer.Tick += (_, _) => RefreshTray();
+        trayTimer.Start();
+        RefreshTray();
+    }
+
+    private void RefreshTray()
+    {
+        _network.Update();
+        _battery.Update();
+        _battery.Button.Visibility = _shell.Settings.ShowBattery && _battery.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static GlassButton Tray(string text, Action click) =>
@@ -206,7 +142,7 @@ internal sealed class TaskbarWindow : ShellWindow
 
     private void Update()
     {
-        _clock.Text = DateTime.Now.ToString("HH:mm\ndd.MM.yyyy");
+        _clock.Text = DateTime.Now.ToString(_shell.Settings.ClockSeconds ? "HH:mm:ss\ndd.MM.yyyy" : "HH:mm\ndd.MM.yyyy");
         var windows = Native.TaskWindows();
         var alive = windows.Select(w => w.Handle).ToHashSet();
         foreach (var gone in _buttons.Keys.Where(h => !alive.Contains(h)).ToList())
@@ -222,6 +158,11 @@ internal sealed class TaskbarWindow : ShellWindow
                 var row = Skin.Row(Native.WindowIcon(handle), title);
                 var text = (TextBlock)row.Children[^1];
                 text.Width = 130;
+                if (!_shell.Settings.TaskLabels)
+                {
+                    text.Visibility = Visibility.Collapsed;
+                    ((FrameworkElement)row.Children[0]).Margin = new Thickness(0);
+                }
                 var button = new GlassButton(row) { Height = 38, VerticalAlignment = VerticalAlignment.Center };
                 var h = handle;
                 button.Click += () => Switch(h);
@@ -268,9 +209,9 @@ internal sealed class MenuRow : Grid
 // Two columns: programs, "all programs" and search on the left; places and power on the right.
 internal sealed class StartMenuWindow : ShellWindow
 {
-    private const int Frequent = 9;
+    private const int Frequent = 10;
     private static readonly string[] Favourites =
-        { "Nuxie Браузер", "Проводник", "Блокнот", "Калькулятор", "Рисовалка", "Диспетчер задач", "Командная строка", "Панель управления", "О системе" };
+        { "Nuxie Браузер", "Проводник", "Персонализация", "Блокнот", "Калькулятор", "Рисовалка", "Диспетчер задач", "Командная строка", "Панель управления", "О системе" };
 
     private readonly StackPanel _programs = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
@@ -353,6 +294,7 @@ internal sealed class StartMenuWindow : ShellWindow
         places.Children.Add(Link("Компьютер", () => Apps.Start("explorer")));
         places.Children.Add(Line());
         places.Children.Add(Link("Панель управления", () => Apps.Start("control")));
+        places.Children.Add(Link("Персонализация", () => Apps.Start("settings")));
         places.Children.Add(Link("Корзина", () => Apps.Start("bin")));
         places.Children.Add(Link("О системе", () => Apps.Start("system")));
         right.Children.Add(places);

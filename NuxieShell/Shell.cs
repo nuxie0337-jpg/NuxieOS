@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -12,35 +11,16 @@ using Microsoft.Win32;
 
 namespace NuxieShell;
 
-public sealed class Settings
-{
-    public bool Sidebar { get; set; } = true;
-    public double SidebarWidth { get; set; } = 190;
-    public double BarHeight { get; set; } = 46;
-
-    private static string File_ => Path.Combine(Program.DataDir, "settings.json");
-
-    public static Settings Load()
-    {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_)) ?? new Settings(); }
-        catch { return new Settings(); }
-    }
-
-    public void Save()
-    {
-        try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(File_, JsonSerializer.Serialize(this)); }
-        catch (Exception ex) { Program.Log(ex.Message); }
-    }
-}
-
 internal sealed class Shell
 {
     public double BarHeight => Math.Clamp(Settings.BarHeight, 36, 80);
     public double SidebarWidth => Math.Clamp(Settings.SidebarWidth, 140, 340);
+    public Slideshow Slides { get; private set; }
+    private DateTime _stamp;
 
     private readonly Application _app;
     public bool ShellMode { get; }
-    public Settings Settings { get; } = Settings.Load();
+    public Settings Settings { get; private set; } = Settings.Load();
 
     private DesktopWindow _desktop;
     private TaskbarWindow _bar;
@@ -54,16 +34,30 @@ internal sealed class Shell
 
     public void Start()
     {
+        Slides = new Slideshow(this);
         _desktop = new DesktopWindow(this);
         _bar = new TaskbarWindow(this);
         _start = new StartMenuWindow(this);
         _side = new SidebarWindow(this);
         _desktop.ShowActivated = _bar.ShowActivated = _side.ShowActivated = false;
         _desktop.Show();
-        _side.Owner = _desktop; // An owned window always stays above its owner: sidebar over wallpaper.
         _bar.Show();
         if (Settings.Sidebar) _side.Show();
+        _bar.Apply();
+        _side.Apply();
+        Slides.Apply();
         Layout();
+        // Picks up settings saved by the settings program, and themes windows as they appear.
+        var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        watch.Tick += (_, _) =>
+        {
+            var stamp = File.GetLastWriteTimeUtc(Settings.FilePath);
+            if (stamp != _stamp) { _stamp = stamp; ApplySettings(Settings.Load()); }
+            if (ShellMode) { Frames.Apply(Settings); HideOverFullscreen(); }
+        };
+        _stamp = File.GetLastWriteTimeUtc(Settings.FilePath);
+        watch.Start();
+        _app.Exit += (_, _) => Frames.Reset();
         SystemEvents.DisplaySettingsChanged += (_, _) => _app.Dispatcher.BeginInvoke(new Action(Layout));
         _app.Exit += (_, _) => { if (_hook != IntPtr.Zero) Native.UnhookWindowsHookEx(_hook); };
 
@@ -83,6 +77,40 @@ internal sealed class Shell
     private static double Scale(Window w) =>
         PresentationSource.FromVisual(w)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
 
+    public void SetWallpaper(System.Windows.Media.ImageSource image) => _desktop.SetWallpaper(image);
+
+    public void Change(Action<Settings> change)
+    {
+        var settings = Settings.Change(change);
+        _stamp = File.GetLastWriteTimeUtc(Settings.FilePath);
+        ApplySettings(settings);
+    }
+
+    private void ApplySettings(Settings settings)
+    {
+        Settings = settings;
+        Frames.Reset(); // Colours may have changed; the next tick paints them again.
+        Skin.Font(settings.Font, _desktop, _bar, _start, _side);
+        if (settings.Sidebar) _side.Show(); else _side.Hide();
+        _desktop.Apply();
+        _bar.Apply();
+        _side.Apply();
+        Slides.Apply();
+        Layout();
+    }
+
+    // A floating or docked sidebar gets out of the way of games and full-screen video.
+    private void HideOverFullscreen()
+    {
+        if (!Settings.Sidebar) return;
+        var h = Native.GetForegroundWindow();
+        Native.GetWindowThreadProcessId(h, out var pid);
+        var full = pid != Environment.ProcessId && Native.GetWindowRect(h, out var r)
+            && r.L <= 0 && r.T <= 0 && r.R >= Native.GetSystemMetrics(0) && r.B >= Native.GetSystemMetrics(1)
+            && (Native.GetWindowLongPtr(h, -16).ToInt64() & 0x00C00000) != 0x00C00000;
+        if (full == _side.IsVisible) { if (full) _side.Hide(); else _side.Show(); }
+    }
+
     // Called while a panel edge is being dragged; the work area follows when the drag ends.
     public void Resize(double? sidebar = null, double? bar = null)
     {
@@ -91,7 +119,11 @@ internal sealed class Shell
         Layout(false);
     }
 
-    public void EndResize() { Settings.Save(); Layout(); }
+    public void EndResize()
+    {
+        double width = Settings.SidebarWidth, height = Settings.BarHeight;
+        Change(s => { s.SidebarWidth = width; s.BarHeight = height; });
+    }
 
     public void Layout() => Layout(true);
 
@@ -102,16 +134,35 @@ internal sealed class Shell
         var bottom = ShellMode ? h : SystemParameters.WorkArea.Bottom;
         _desktop.Left = 0; _desktop.Top = 0; _desktop.Width = w; _desktop.Height = bottom;
         _bar.Left = 0; _bar.Top = bottom - BarHeight; _bar.Width = w; _bar.Height = BarHeight;
-        _side.Left = w - SidebarWidth; _side.Top = 0; _side.Width = SidebarWidth; _side.Height = bottom - BarHeight;
-        _start.Left = 2; _start.Top = bottom - BarHeight - _start.Height;
+
+        var docked = Settings.Sidebar && !Settings.SidebarFloating;
+        var left = docked && Settings.SidebarLeft ? SidebarWidth : 0;
+        var right = docked && !Settings.SidebarLeft ? SidebarWidth : 0;
+        _side.Width = SidebarWidth;
+        if (Settings.SidebarFloating)
+        {
+            var height = Math.Clamp(Settings.FloatHeight, 160, bottom - BarHeight);
+            _side.Height = height;
+            _side.Left = Math.Clamp(Settings.FloatX < 0 ? w - SidebarWidth - 30 : Settings.FloatX, 0, w - SidebarWidth);
+            _side.Top = Math.Clamp(Settings.FloatY, 0, Math.Max(0, bottom - BarHeight - 40));
+        }
+        else
+        {
+            _side.Left = Settings.SidebarLeft ? 0 : w - SidebarWidth;
+            _side.Top = 0;
+            _side.Height = bottom - BarHeight;
+        }
+        _side.Layer(!Settings.SidebarFloating || Settings.SidebarOnTop, new WindowInteropHelper(_desktop).Handle);
+        _start.Left = left + 2; _start.Top = bottom - BarHeight - _start.Height;
         _bar.Scale(BarHeight / 46);
         _side.Scale(SidebarWidth / 190);
-        _desktop.Inset(Settings.Sidebar ? SidebarWidth : 0, BarHeight);
+        _desktop.Inset(left, right, BarHeight);
         if (!ShellMode || !workArea) return;
         var s = Scale(_bar);
         var area = new Native.RECT
         {
-            R = (int)Math.Round((w - (Settings.Sidebar ? SidebarWidth : 0)) * s),
+            L = (int)Math.Round(left * s),
+            R = (int)Math.Round((w - right) * s),
             B = (int)Math.Round((h - BarHeight) * s)
         };
         Native.SetWorkArea(0x2F, 0, ref area, 2);
@@ -127,13 +178,7 @@ internal sealed class Shell
         _start.Open();
     }
 
-    public void ToggleSidebar()
-    {
-        Settings.Sidebar = !Settings.Sidebar;
-        Settings.Save();
-        if (Settings.Sidebar) _side.Show(); else _side.Hide();
-        Layout();
-    }
+    public void ToggleSidebar() => Change(s => s.Sidebar = !s.Sidebar);
 
     public void ShowDesktop()
     {
@@ -181,7 +226,7 @@ internal sealed class Shell
                 Action action = key.vk switch
                 {
                     'E' => () => Apps.Start("explorer"),
-                    'I' => () => Apps.Start("control"),
+                    'I' => () => Apps.Start("settings"),
                     'R' => RunDialog,
                     'D' => ShowDesktop,
                     _ => null

@@ -96,6 +96,7 @@ public static class Program
             "paint" => new PaintWindow(argument),
             "taskmgr" => new TaskManagerWindow(argument),
             "system" => new SystemWindow(),
+            "settings" => new SettingsWindow(argument),
             _ => new ControlPanelWindow()
         };
         return app.Run(window);

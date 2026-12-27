@@ -1,0 +1,2 @@
+installed=True
+browser processes=9

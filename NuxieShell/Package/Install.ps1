@@ -87,7 +87,8 @@ if ($allUsers) {
     if (-not (Test-Path $machineBackup)) {
         New-Item $machineBackup -Force | Out-Null
         $previous = (Get-ItemProperty $winlogon -Name Shell -ErrorAction SilentlyContinue).Shell
-        New-ItemProperty $machineBackup -Name DefaultShell -PropertyType String -Value ($previous ?? 'explorer.exe') | Out-Null
+        if (-not $previous) { $previous = 'explorer.exe' }
+        New-ItemProperty $machineBackup -Name DefaultShell -PropertyType String -Value $previous | Out-Null
     }
 }
 if (-not (Test-Path $winlogon)) { New-Item $winlogon -Force | Out-Null }

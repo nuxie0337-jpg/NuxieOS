@@ -13,7 +13,7 @@ namespace NuxieShell;
 // Longhorn-style sidebar: analog clock, calendar, slideshow and system meter.
 internal sealed class SidebarWindow : ShellWindow
 {
-    private readonly RotateTransform _hour = new(), _minute = new();
+    private readonly RotateTransform _hour = new(), _minute = new(), _second = new();
     private readonly TextBlock _digital = Skin.Label("", 16), _day = Skin.Label("", 34), _month = Skin.Label("", 12, Skin.Dim);
     private readonly Image _photo = new() { Height = 108, Stretch = Stretch.UniformToFill };
     private readonly TextBlock _cpuText = Skin.Label(""), _ramText = Skin.Label("");
@@ -21,22 +21,26 @@ internal sealed class SidebarWindow : ShellWindow
     private long _idle, _total;
     private int _ticks, _slide;
 
-    private const double Meter = 148;
+    private const double Meter = 146;
 
     public SidebarWindow(Shell shell) : base(true)
     {
         Title = "Nuxie Sidebar";
         var panel = new StackPanel { Margin = new Thickness(10, 10, 10, 10) };
 
-        var clock = new Grid { Width = 130, Height = 130 };
-        clock.Children.Add(Skin.Picture(Skin.Bitmap("clock_face"), 130));
-        foreach (var (name, turn) in new[] { ("hand_hour", _hour), ("hand_min", _minute) })
+        var clock = new Grid { Width = 148, Height = 148 };
+        clock.Children.Add(Skin.Picture(Skin.Bitmap("clock_face"), 148));
+        foreach (var (name, turn) in new[] { ("hand_hour", _hour), ("hand_min", _minute), ("hand_sec", _second) })
         {
-            var hand = Skin.Picture(Skin.Bitmap(name), 130);
+            var hand = Skin.Picture(Skin.Bitmap(name), 148);
             hand.RenderTransformOrigin = new Point(.5, .5);
             hand.RenderTransform = turn;
             clock.Children.Add(hand);
         }
+        clock.Children.Add(Skin.Picture(Skin.Bitmap("clock_cap"), 148));
+        var second = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        second.Tick += (_, _) => Hands();
+        second.Start();
         _digital.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.Add(Gadget("Часы", clock, _digital));
 
@@ -79,9 +83,7 @@ internal sealed class SidebarWindow : ShellWindow
     {
         var now = DateTime.Now;
         var ru = CultureInfo.GetCultureInfo("ru-RU");
-        _hour.Angle = (now.Hour % 12) * 30 + now.Minute * .5;
-        _minute.Angle = now.Minute * 6;
-        _digital.Text = now.ToString("HH:mm");
+        Hands();
         _day.Text = now.Day.ToString();
         _month.Text = now.ToString("dddd, MMMM yyyy", ru);
 
@@ -99,6 +101,15 @@ internal sealed class SidebarWindow : ShellWindow
         _ramBar.Width = Math.Max(2, memory.load / 100.0 * (Meter - 4));
 
         if (++_ticks % 15 == 0) NextSlide();
+    }
+
+    private void Hands()
+    {
+        var now = DateTime.Now;
+        _hour.Angle = (now.Hour % 12) * 30 + now.Minute * .5;
+        _minute.Angle = now.Minute * 6 + now.Second * .1;
+        _second.Angle = now.Second * 6;
+        _digital.Text = now.ToString("HH:mm");
     }
 
     private void NextSlide()

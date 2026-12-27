@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -232,81 +234,155 @@ internal sealed class TaskbarWindow : ShellWindow
     }
 }
 
+// A flat menu line that lights up with a glass bitmap under the pointer.
+internal sealed class MenuRow : Grid
+{
+    public MenuRow(UIElement content, Action click, double height = 32)
+    {
+        Height = height;
+        Background = Brushes.Transparent;
+        Cursor = Cursors.Hand;
+        var glow = new Frame9("btn_hover", 10) { Opacity = 0 };
+        Children.Add(glow);
+        Children.Add(new Border { Padding = new Thickness(8, 0, 8, 0), Child = content });
+        MouseEnter += (_, _) => glow.Opacity = 1;
+        MouseLeave += (_, _) => glow.Opacity = 0;
+        MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
+    }
+}
+
+// Two columns: programs, "all programs" and search on the left; places and power on the right.
 internal sealed class StartMenuWindow : ShellWindow
 {
+    private const int Frequent = 9;
+    private static readonly string[] Favourites =
+        { "Notepad", "Блокнот", "Calculator", "Калькулятор", "Paint", "Snipping Tool", "Ножницы", "WordPad",
+          "Remote Desktop Connection", "Подключение к удаленному рабочему столу", "Magnify", "Экранная лупа", "Command Prompt" };
+
     private readonly StackPanel _programs = new();
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
     private readonly TextBox _search = new();
+    private readonly TextBlock _allText = Skin.Label("Все программы");
+    private readonly Popup _power = new() { AllowsTransparency = true, StaysOpen = false, Placement = PlacementMode.Right };
     private readonly List<(string Name, string Path)> _all = new();
     private readonly Dictionary<string, ImageSource> _icons = new();
+    private Dictionary<string, int> _uses = new();
+    private bool _showAll;
+
+    private static string UsesFile => Path.Combine(Program.DataDir, "uses.json");
 
     public StartMenuWindow(Shell shell) : base(true)
     {
         Title = "Nuxie Start";
         Topmost = true;
-        Width = 460; Height = 520;
+        Width = 440; Height = 540;
+        try { _uses = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(UsesFile)) ?? new(); }
+        catch { }
 
+        // Left pane
         var left = new DockPanel();
-        var hint = Skin.Label("Поиск программ и файлов", 12, Skin.Dim);
+        var hint = Skin.Label("Найти программы и файлы", 12, Skin.Dim);
         hint.IsHitTestVisible = false;
+        hint.FontStyle = FontStyles.Italic;
         hint.Margin = new Thickness(8, 0, 0, 0);
         _search.Background = Brushes.Transparent;
         _search.BorderThickness = new Thickness(0);
         _search.Foreground = Skin.Text;
         _search.CaretBrush = Skin.Text;
         _search.VerticalContentAlignment = VerticalAlignment.Center;
-        _search.Padding = new Thickness(4, 0, 4, 0);
-        _search.TextChanged += (_, _) => { hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Filter(); };
+        _search.Padding = new Thickness(4, 0, 24, 0);
+        _search.TextChanged += (_, _) => { hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Fill(); };
         _search.KeyDown += (_, e) => { if (e.Key == Key.Enter) OpenFirst(); };
+        var lens = Skin.Picture(Skin.Bitmap("search"), 16);
+        lens.HorizontalAlignment = HorizontalAlignment.Right;
+        lens.Margin = new Thickness(0, 0, 8, 0);
         var field = new Grid();
         field.Children.Add(hint);
         field.Children.Add(_search);
-        var box = new Frame9("inset", 10) { Child = field, Height = 30, Margin = new Thickness(0, 8, 0, 0) };
+        field.Children.Add(lens);
+        var box = new Frame9("inset", 10) { Child = field, Height = 30, Margin = new Thickness(0, 6, 0, 0) };
         DockPanel.SetDock(box, Dock.Bottom);
         left.Children.Add(box);
-        left.Children.Add(new ScrollViewer { Content = _programs, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
 
+        var allRow = new StackPanel { Orientation = Orientation.Horizontal };
+        var mark = Skin.Picture(Skin.Bitmap("arrow"), 12);
+        mark.Margin = new Thickness(4, 0, 12, 0);
+        allRow.Children.Add(mark);
+        allRow.Children.Add(_allText);
+        var all = new MenuRow(allRow, () => { _showAll = !_showAll; _search.Text = ""; Fill(); });
+        DockPanel.SetDock(all, Dock.Bottom);
+        left.Children.Add(all);
+        var line = Line();
+        DockPanel.SetDock(line, Dock.Bottom);
+        left.Children.Add(line);
+        _scroll.Content = _programs;
+        left.Children.Add(_scroll);
+
+        // Right column
         var right = new DockPanel { Margin = new Thickness(8, 0, 0, 0) };
-        var power = new StackPanel();
-        power.Children.Add(Link("Стандартный Windows", shell.ReturnToExplorer));
-        power.Children.Add(Link("Заблокировать", () => Shell.Run("rundll32.exe", "user32.dll,LockWorkStation")));
-        power.Children.Add(Link("Выйти из системы", () => Shell.Run("shutdown.exe", "/l")));
-        power.Children.Add(Link("Перезагрузка", () => Shell.Run("shutdown.exe", "/r /t 0")));
-        power.Children.Add(Link("Выключение", () => Shell.Run("shutdown.exe", "/s /t 0")));
-        DockPanel.SetDock(power, Dock.Bottom);
-        right.Children.Add(power);
-        var places = new StackPanel();
-        var user = Skin.Label(Environment.UserName, 18);
-        user.Margin = new Thickness(8, 4, 0, 10);
-        places.Children.Add(user);
+        var off = new DockPanel { Height = 30 };
+        var more = new GlassButton(Skin.Picture(Skin.Bitmap("arrow"), 12), () => _power.IsOpen = true) { Width = 34 };
+        DockPanel.SetDock(more, Dock.Right);
+        off.Children.Add(more);
+        off.Children.Add(new GlassButton(Skin.Label("Завершение работы"), () => { Hide(); Shell.Run("shutdown.exe", "/s /t 0"); }));
+        DockPanel.SetDock(off, Dock.Bottom);
+        right.Children.Add(off);
+
+        var places = new StackPanel { Margin = new Thickness(0, 30, 0, 0) };
+        places.Children.Add(Link(Environment.UserName, () => Shell.Run("explorer.exe", "shell:UsersFilesFolder")));
         places.Children.Add(Link("Документы", () => Shell.Run("explorer.exe", "shell:Personal")));
         places.Children.Add(Link("Изображения", () => Shell.Run("explorer.exe", "shell:My Pictures")));
         places.Children.Add(Link("Музыка", () => Shell.Run("explorer.exe", "shell:My Music")));
+        places.Children.Add(Line());
+        places.Children.Add(Link("Загрузки", () => Shell.Run("explorer.exe", "shell:Downloads")));
         places.Children.Add(Link("Компьютер", () => Shell.Run("explorer.exe", "shell:MyComputerFolder")));
+        places.Children.Add(Line());
         places.Children.Add(Link("Панель управления", () => Shell.Run("control.exe")));
-        places.Children.Add(Link("Выполнить...", Shell.RunDialog));
-        places.Children.Add(Link("Боковая панель", shell.ToggleSidebar));
+        places.Children.Add(Link("Устройства и принтеры", () => Shell.Run("control.exe", "printers")));
+        places.Children.Add(Link("Программы по умолчанию", () => Shell.Run("control.exe", "/name Microsoft.DefaultPrograms")));
+        places.Children.Add(Link("Справка и поддержка", () => Shell.Run("https://support.microsoft.com/windows")));
         right.Children.Add(places);
 
-        var grid = new Grid { Margin = new Thickness(10) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
+        var choices = new StackPanel { Width = 190 };
+        choices.Children.Add(Link("Выйти из системы", () => Shell.Run("shutdown.exe", "/l")));
+        choices.Children.Add(Link("Заблокировать", () => Shell.Run("rundll32.exe", "user32.dll,LockWorkStation")));
+        choices.Children.Add(Link("Перезагрузка", () => Shell.Run("shutdown.exe", "/r /t 0")));
+        choices.Children.Add(Link("Стандартный Windows", shell.ReturnToExplorer));
+        _power.Child = new Frame9("panel", 16) { Child = new Border { Padding = new Thickness(6), Child = choices } };
+        _power.PlacementTarget = more;
+
+        var grid = new Grid { Margin = new Thickness(8) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var paper = new Frame9("inset", 10) { Child = new Border { Padding = new Thickness(6), Child = left } };
-        grid.Children.Add(paper);
+        grid.Children.Add(new Frame9("pane", 8) { Child = new Border { Padding = new Thickness(6), Child = left } });
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
-        Content = new Frame9("panel", 16) { Child = grid };
 
-        Deactivated += (_, _) =>
+        // The account picture sticks out above the top edge of the menu.
+        var face = new CroppedBitmap(Skin.Bitmap("wallpaper"), new Int32Rect(270, 290, 540, 540));
+        var photo = Skin.Picture(face, 58);
+        var avatar = new Frame9("btn_hover", 10)
         {
-            // A click on the orb does not deactivate anything: the taskbar never takes focus.
-            Hide();
+            Width = 66, Height = 66, Child = new Border { Padding = new Thickness(4), Child = photo },
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 58, 0), Cursor = Cursors.Hand
         };
+        avatar.MouseLeftButtonUp += (_, _) => { Hide(); Shell.Run("control.exe", "userpasswords"); };
+        var root = new Grid();
+        root.Children.Add(new Frame9("panel", 16) { Child = grid, Margin = new Thickness(0, 30, 0, 0) });
+        root.Children.Add(avatar);
+        Content = root;
+
+        Deactivated += (_, _) => { _power.IsOpen = false; Hide(); };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
         Scan();
     }
 
-    private GlassButton Link(string text, Action action) =>
-        new(Skin.Label(text), () => { Hide(); action(); }) { Height = 30 };
+    private static UIElement Line() =>
+        new Border { Height = 1, Margin = new Thickness(6, 4, 6, 4), Background = new SolidColorBrush(Color.FromArgb(60, 170, 195, 255)) };
+
+    private MenuRow Link(string text, Action action) =>
+        new(Skin.Label(text), () => { _power.IsOpen = false; Hide(); action(); });
 
     private void Scan()
     {
@@ -323,39 +399,53 @@ internal sealed class StartMenuWindow : ShellWindow
         _all.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
     }
 
+    // Most used first, then familiar accessories, then whatever else is installed.
     private IEnumerable<(string Name, string Path)> Matches()
     {
         var q = _search.Text.Trim();
-        return _all.Where(a => a.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase));
+        if (q.Length > 0) return _all.Where(a => a.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)).Take(40);
+        if (_showAll) return _all;
+        return _all.OrderByDescending(a => _uses.GetValueOrDefault(a.Name))
+            .ThenBy(a => { var i = Array.IndexOf(Favourites, a.Name); return i < 0 ? int.MaxValue : i; })
+            .Take(Frequent);
     }
 
-    private void Filter()
+    private void Fill()
     {
+        _allText.Text = _showAll ? "Назад" : "Все программы";
         _programs.Children.Clear();
-        foreach (var (name, path) in Matches().Take(40))
+        _scroll.ScrollToTop();
+        foreach (var (name, path) in Matches())
         {
             if (!_icons.TryGetValue(path, out var icon)) _icons[path] = icon = Native.FileIcon(path);
-            var item = Link(name, () => Shell.Run(path));
-            ((Border)item.Child).Child = Skin.Row(icon, name);
-            item.Height = 36;
-            _programs.Children.Add(item);
+            _programs.Children.Add(new MenuRow(Skin.Row(icon, name, 32), () => Launch(name, path), 40));
         }
+    }
+
+    private void Launch(string name, string path)
+    {
+        Hide();
+        _uses[name] = _uses.GetValueOrDefault(name) + 1;
+        try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(UsesFile, JsonSerializer.Serialize(_uses)); }
+        catch (Exception ex) { Program.Log(ex.Message); }
+        Shell.Run(path);
     }
 
     private void OpenFirst()
     {
         var match = Matches().FirstOrDefault();
         var text = _search.Text.Trim();
-        Hide();
-        if (match.Path != null) Shell.Run(match.Path);
-        else if (text.Length > 0) Shell.Run(text);
+        if (text.Length == 0) return;
+        if (match.Path != null) Launch(match.Name, match.Path);
+        else { Hide(); Shell.Run(text); }
     }
 
     public void Open()
     {
         Scan();
+        _showAll = false;
         _search.Text = "";
-        Filter();
+        Fill();
         Show();
         // A lone Alt tap lets a background process take the foreground.
         Native.keybd_event(0x12, 0, 0, UIntPtr.Zero);

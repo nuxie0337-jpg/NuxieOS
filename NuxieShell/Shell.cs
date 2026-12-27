@@ -84,7 +84,7 @@ internal sealed class Shell
         _desktop.Left = 0; _desktop.Top = 0; _desktop.Width = w; _desktop.Height = bottom;
         _bar.Left = 0; _bar.Top = bottom - BarHeight; _bar.Width = w; _bar.Height = BarHeight;
         _side.Left = w - SidebarWidth; _side.Top = 0; _side.Width = SidebarWidth; _side.Height = bottom - BarHeight;
-        _start.Left = 4; _start.Top = bottom - BarHeight - _start.Height;
+        _start.Left = 2; _start.Top = bottom - BarHeight - _start.Height;
         _desktop.RightInset = Settings.Sidebar ? SidebarWidth : 0;
         if (!ShellMode) return;
         var s = Scale(_bar);

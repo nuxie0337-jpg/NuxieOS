@@ -48,26 +48,52 @@ skin("taskbar", glass((88,102,140,228), (34,42,68,232), (6,8,18,238), (20,26,52,
 skin("sidebar", [(0,(30,38,66,185)), (.5,(8,10,22,195)), (1,(20,16,44,205))], (0,0,0,200), (130,155,215,60), r=2, w=64, h=256)
 skin("meter", glass((200,240,255,255), (90,170,255,255), (60,90,220,255), (190,110,240,255)), (0,0,0,0), (255,255,255,60), r=4, w=32, h=12)
 
-def disc(n, fill, grow=0):
-    im = Image.new("RGBA", (n, n))
-    ImageDraw.Draw(im).ellipse((grow, grow, n - 1 - grow, n - 1 - grow), fill=fill)
-    return im
+# Clock: cut from the sprite drawn by the project owner. Every layer is a 148 px square
+# with the pivot in the middle, so WPF only has to rotate it.
+clock = Image.open("tools/clock-source.png").convert("RGBA")
+R = 369  # radius of the dial in the sprite
 
-n = 130 * S
-face = disc(n, (150,170,215,255))
-face.alpha_composite(disc(n, (20,26,48,255), 3*S))
-face.alpha_composite(disc(n, (38,52,96,255), 8*S).filter(ImageFilter.GaussianBlur(S)))
-d = ImageDraw.Draw(face)
-for i in range(60):
-    a = math.radians(i * 6); o = n/2 - 11*S; l = (9 if i % 5 == 0 else 3) * S
-    d.line((n/2+math.sin(a)*o, n/2-math.cos(a)*o, n/2+math.sin(a)*(o-l), n/2-math.cos(a)*(o-l)),
-           fill=(225,235,255,255 if i % 5 == 0 else 130), width=(2 if i % 5 == 0 else 1)*S)
-shine = Image.new("RGBA", (n, n))
-ImageDraw.Draw(shine).ellipse((n*.14, n*.05, n*.86, n*.52), fill=(255,255,255,38))
-face.alpha_composite(shine.filter(ImageFilter.GaussianBlur(2*S)))
-face.resize((130, 130), Image.LANCZOS).save(OUT + "clock_face.png")
-for name, length, width, color in (("hand_hour", 33, 5, (235,240,255,255)), ("hand_min", 48, 3, (170,215,255,255))):
-    h = Image.new("RGBA", (n, n)); d = ImageDraw.Draw(h)
-    d.line((n/2, n/2+9*S, n/2, n/2-length*S), fill=color, width=width*S)
-    d.ellipse((n/2-5*S, n/2-5*S, n/2+5*S, n/2+5*S), fill=(230,130,240,255))
-    h.resize((130, 130), Image.LANCZOS).save(OUT + name + ".png")
+def circle_cut(cx, cy, r):
+    tile = clock.crop((cx - r, cy - r, cx + r, cy + r))
+    m = Image.new("L", (r * 2 * S, r * 2 * S), 0)
+    ImageDraw.Draw(m).ellipse((S, S, r * 2 * S - S, r * 2 * S - S), fill=255)
+    tile.putalpha(m.resize(tile.size, Image.LANCZOS))
+    return tile
+
+def layer(tile, x, y, name):
+    canvas = Image.new("RGBA", (R * 2, R * 2))
+    canvas.alpha_composite(tile, (x, y))
+    canvas.resize((148, 148), Image.LANCZOS).save(OUT + name + ".png")
+
+def hand(name, pivot, tip, half, ring):
+    px, py = pivot
+    m = Image.new("L", (clock.width * S, clock.height * S), 0)
+    d = ImageDraw.Draw(m)
+    d.line((px * S, py * S, tip[0] * S, tip[1] * S), fill=255, width=half * 2 * S)
+    d.ellipse(((tip[0] - half) * S, (tip[1] - half) * S, (tip[0] + half) * S, (tip[1] + half) * S), fill=255)
+    d.ellipse(((px - ring) * S, (py - ring) * S, (px + ring) * S, (py + ring) * S), fill=255)
+    cut = clock.copy()
+    cut.putalpha(m.resize(clock.size, Image.LANCZOS))
+    angle = math.degrees(math.atan2(px - tip[0], py - tip[1]))  # lean to the left of vertical
+    cut = cut.rotate(-angle, center=pivot, resample=Image.BICUBIC)
+    layer(cut.crop((px - R, py - R, px + R, py + R)), 0, 0, name)
+
+layer(circle_cut(434, 609, R), 0, 0, "clock_face")
+hand("hand_hour", (1055, 816), (1013, 571), 11, 21)
+hand("hand_min", (1112, 818), (1111, 504), 13, 21)
+hand("hand_sec", (1191, 818), (1192, 468), 6, 15)  # narrow mask drops the ragged red fringe
+layer(circle_cut(912, 643, 29), R - 29, R - 29, "clock_cap")
+
+def icon(name, draw):
+    im = Image.new("RGBA", (16 * S, 16 * S))
+    draw(ImageDraw.Draw(im))
+    im.resize((16, 16), Image.LANCZOS).save(OUT + name + ".png")
+
+icon("arrow", lambda d: d.polygon([(5*S, 3*S), (12*S, 8*S), (5*S, 13*S)], fill=(225,235,255,255)))
+
+def lens(d):
+    d.line((10*S, 10*S, 14*S, 14*S), fill=(170,190,235,255), width=3*S)
+    d.ellipse((2*S, 2*S, 11*S, 11*S), fill=(60,110,200,255), outline=(210,225,255,255), width=2*S)
+icon("search", lens)
+
+skin("pane", [(0,(58,66,94,246)), (1,(34,40,62,248))], (0,0,0,230), (170,190,240,90), r=6)

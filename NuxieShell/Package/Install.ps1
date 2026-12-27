@@ -43,4 +43,4 @@ New-ItemProperty $winlogon -Name Shell -PropertyType String -Force -Value "`"$ta
 
 Write-Host ''
 Write-Host 'Готово. Выйдите из системы и войдите снова.'
-Write-Host 'Вернуть Windows: Ctrl+Alt+Shift+E или Пуск -> Стандартный Windows.'
+Write-Host 'Вернуть Windows: Ctrl+Alt+Shift+E или Пуск -> стрелка у «Завершение работы» -> Стандартный Windows.'

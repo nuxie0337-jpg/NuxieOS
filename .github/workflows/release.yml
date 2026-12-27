@@ -27,7 +27,7 @@ jobs:
             $text = Get-Content $_.FullName -Raw -Encoding utf8
             Set-Content $_.FullName $text -Encoding utf8BOM -NoNewline
           }
-          Compress-Archive package/* NuxieOS-0.5.zip
+          Compress-Archive package/* NuxieOS-0.6.zip
       - name: Install and run without Explorer
         shell: pwsh
         run: |
@@ -60,6 +60,11 @@ jobs:
           Start-Sleep 3
           Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--shell'
           Start-Sleep 12
+          [W]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero)
+          [W]::keybd_event(0x44, 0, 0, [UIntPtr]::Zero)
+          [W]::keybd_event(0x44, 0, 2, [UIntPtr]::Zero)
+          [W]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+          Start-Sleep 3
           Shot clean
           Start-Process notepad
           Start-Sleep 6
@@ -92,10 +97,10 @@ jobs:
           if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          New-Item -ItemType Directory -Force screenshots/0.5 | Out-Null
-          Copy-Item shots/* screenshots/0.5/ -Force
-          git add -f screenshots/0.5
-          git commit -m "Add 0.5 test results [run $env:GITHUB_RUN_NUMBER]"
+          New-Item -ItemType Directory -Force screenshots/0.6 | Out-Null
+          Copy-Item shots/* screenshots/0.6/ -Force
+          git add -f screenshots/0.6
+          git commit -m "Add 0.6 test results [run $env:GITHUB_RUN_NUMBER]"
           git pull --rebase
           git push
       - name: Publish release
@@ -103,6 +108,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.5.0 *> $null
-          if ($LASTEXITCODE) { gh release create v0.5.0 NuxieOS-0.5.zip --title "Nuxie OS 0.5" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
-          else { gh release upload v0.5.0 NuxieOS-0.5.zip --clobber }
+          gh release view v0.6.0 *> $null
+          if ($LASTEXITCODE) { gh release create v0.6.0 NuxieOS-0.6.zip --title "Nuxie OS 0.6" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
+          else { gh release upload v0.6.0 NuxieOS-0.6.zip --clobber }

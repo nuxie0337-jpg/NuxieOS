@@ -250,6 +250,7 @@ internal sealed class DesktopWindow : ShellWindow
     {
         var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+        Program.Log($"TEMP key={e.Key} sys={e.SystemKey} mods={Keyboard.Modifiers} selected={SelectedFiles.Count}");
         if (e.Key == Key.A && ctrl) foreach (var t in Tiles) { t.Selected = true; t.Paint(); }
         else if (e.Key == Key.Escape) Select(null);
         else if (e.Key == Key.Enter) foreach (var t in Tiles.Where(t => t.Selected).Take(10).ToList()) t.Open();

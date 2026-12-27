@@ -82,7 +82,7 @@ Send '^c'
 Note "2 rubber band + Ctrl+C: $((Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ')"
 Shot 03-selected
 Note "2a foreground: $([W]::Front())"
-function Clip-Names { (Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ' }
+function Clip-Names { "[$((Get-Clipboard -Format FileDropList | ForEach-Object Name) -join ' ')] formats: $(([System.Windows.Forms.Clipboard]::GetDataObject().GetFormats()) -join ',')" }
 Send '^c'; Note "2b second Ctrl+C: $(Clip-Names)"
 Send '^a'; Send '^c'; Note "2c Ctrl+A, Ctrl+C: $(Clip-Names)"
 Click 142 120; Send '^c'; Note "2d click one icon, Ctrl+C: $(Clip-Names)"

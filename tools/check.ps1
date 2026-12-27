@@ -3,6 +3,10 @@ New-Item -ItemType Directory -Force shots | Out-Null
 dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
 if ($LASTEXITCODE) { throw 'Build failed' }
 Copy-Item NuxieShell/Package/* package/
+Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {
+  $text = Get-Content $_.FullName -Raw -Encoding utf8
+  Set-Content $_.FullName $text -Encoding utf8 -NoNewline
+}
 $oobe = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
 New-Item $oobe -Force | Out-Null
 New-ItemProperty $oobe -Name DisablePrivacyExperience -Value 1 -PropertyType DWord -Force | Out-Null

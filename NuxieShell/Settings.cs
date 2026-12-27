@@ -47,6 +47,11 @@ public sealed class Settings
     public bool SquareWindows { get; set; } = true;
     public string WindowExceptions { get; set; } = "";
 
+    // Fun stuff. Jiggle only ever touches Nuxie's own windows: faking it in someone
+    // else's window would need the same cross-process hooking the frame colouring can't do either.
+    public bool WindowJiggle { get; set; }
+    public string LockScreen { get; set; } = "";
+
     public static readonly string[] AllGadgets = { "clock", "calendar", "slides", "system" };
 
     public IReadOnlyList<string> ShownGadgets() => (Gadgets ?? AllGadgets.ToList()).Where(AllGadgets.Contains).Distinct().ToList();

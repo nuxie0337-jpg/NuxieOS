@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
+using System.Windows.Threading;
 
 namespace NuxieShell;
 
@@ -69,7 +70,36 @@ internal class AeroWindow : Window
         _title.Text = title;
         Activated += (_, _) => _frame.Opacity = 1;
         Deactivated += (_, _) => _frame.Opacity = .9;
+
+        if (Settings.Load().WindowJiggle) SetUpJiggle();
     }
+
+    // A playful wobble while dragging, like a window on a spring. Cosmetic only, and only
+    // ever on Nuxie's own windows — there is no safe way to reach into someone else's.
+    private readonly RotateTransform _wobble = new();
+    private double _lastLeft;
+    private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromMilliseconds(90) };
+
+    private void SetUpJiggle()
+    {
+        _frame.RenderTransformOrigin = new Point(.5, 0);
+        _frame.RenderTransform = _wobble;
+        _settle.Tick += (_, _) => { _settle.Stop(); Spring(0); };
+        LocationChanged += (_, _) =>
+        {
+            if (WindowState != WindowState.Normal) return;
+            var delta = Left - _lastLeft;
+            _lastLeft = Left;
+            Spring(Math.Clamp(delta * 1.6, -14, 14));
+            _settle.Stop();
+            _settle.Start();
+        };
+        SourceInitialized += (_, _) => _lastLeft = Left;
+    }
+
+    private void Spring(double angle) =>
+        _wobble.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(angle, TimeSpan.FromMilliseconds(angle == 0 ? 260 : 90))
+        { EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = .6, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
 
     protected void SetTitle(string title) => Title = _title.Text = title;
 

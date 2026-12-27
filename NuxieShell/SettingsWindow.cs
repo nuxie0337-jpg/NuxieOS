@@ -24,7 +24,7 @@ internal sealed class SettingsWindow : AeroWindow
         Closed += (_, _) => Flush();
         Body = _tabs;
         Build();
-        _tabs.SelectedIndex = tab switch { "wallpaper" => 1, "sidebar" => 2, "taskbar" => 3, "windows" => 4, _ => 0 };
+        _tabs.SelectedIndex = tab switch { "wallpaper" => 1, "sidebar" => 2, "taskbar" => 3, "windows" => 4, "lock" => 5, _ => 0 };
     }
 
     // Sliders send many values; they are written together.
@@ -178,6 +178,35 @@ internal sealed class SettingsWindow : AeroWindow
         windows.Children.Add(new TextBlock
         {
             Text = "Кнопки «свернуть, развернуть, закрыть» у чужих окон остаются системными. Программы со своим заголовком (браузеры, Office) получают только цвет рамки. Окна программ, запущенных от администратора, не меняются.",
+            TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 10, 0, 0)
+        });
+        Head(windows, "Окна Nuxie");
+        Check(windows, "Желейный эффект при перетаскивании (нужен перезапуск окна)", _s.WindowJiggle, (s, v) => s.WindowJiggle = v);
+
+        var fun = Page("Экран блокировки");
+        Head(fun, "Картинка экрана блокировки Windows");
+        var lockText = new TextBlock { Text = _s.LockScreen.Length > 0 ? _s.LockScreen : "Обычная", Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
+        fun.Children.Add(lockText);
+        var lockBar = Ui.Bar(
+            Ui.Button("Выбрать…", () =>
+            {
+                var dialog = new OpenFileDialog { Filter = "Картинки|*.png;*.jpg;*.jpeg;*.bmp" };
+                if (dialog.ShowDialog(this) != true) return;
+                if (!LockScreen.Apply(dialog.FileName)) { MessageBox.Show("Нужны права администратора, и нужно подтвердить запрос UAC.", "Nuxie OS"); return; }
+                lockText.Text = dialog.FileName;
+                Set(s => s.LockScreen = dialog.FileName);
+            }),
+            Ui.Button("Обычная", () =>
+            {
+                if (!LockScreen.Clear()) { MessageBox.Show("Нужны права администратора, и нужно подтвердить запрос UAC.", "Nuxie OS"); return; }
+                lockText.Text = "Обычная";
+                Set(s => s.LockScreen = "");
+            }));
+        lockBar.Margin = new Thickness(0);
+        fun.Children.Add(lockBar);
+        fun.Children.Add(new TextBlock
+        {
+            Text = "Меняет системную картинку блокировки через тот же ключ реестра, которым пользуется сама Windows (Параметры -> Персонализация -> Экран блокировки на выпусках с групповой политикой). Каждое изменение спрашивает подтверждение UAC, потому что правит системный, а не ваш собственный параметр.",
             TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 10, 0, 0)
         });
     }

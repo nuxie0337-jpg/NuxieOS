@@ -1,12 +1,30 @@
 #Requires -RunAsAdministrator
-param([switch]$Quiet, [switch]$NoBrowser)
+param([switch]$Quiet, [switch]$NoBrowser, [switch]$ForImage, [string]$Confirm = '')
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:ProgramFiles 'NuxieShell'
-$winlogon = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'
 $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $backup = 'HKCU:\Software\NuxieShell'
 
-Write-Host "Пользователь: $env:USERDOMAIN\$env:USERNAME (оболочка заменится только для него)"
+# -ForImage makes Nuxie the default shell for every account on this machine (current user,
+# every existing one, and any created later) instead of just the person running the installer.
+# That is meant for a from-scratch Windows image you are building yourself (an unattended
+# install or a custom ISO), not for someone else's running computer, so it needs a second,
+# explicit, typed confirmation beyond -Quiet -- a plain double-click of Install.cmd can never
+# reach it, since Install.cmd never passes -ForImage.
+$phrase = 'ДА, ЭТО ДЛЯ ISO-СБОРКИ'
+$allUsers = $false
+if ($ForImage) {
+    if ($Confirm -ne $phrase) {
+        Write-Host 'Режим -ForImage делает Nuxie оболочкой по умолчанию для ВСЕХ учётных записей компьютера -- нынешней, уже существующих и будущих, -- а не только для вас. Это для сборки собственного образа Windows, а не для чужого компьютера.'
+        if ($Quiet) { Write-Host "Без интерактивного ввода передайте также -Confirm '$phrase'."; exit 1 }
+        if ((Read-Host "Наберите в точности: $phrase") -ne $phrase) { Write-Host 'Отменено.'; exit 1 }
+    }
+    $allUsers = $true
+}
+$winlogon = if ($allUsers) { 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' } else { 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon' }
+
+if ($allUsers) { Write-Host 'Устанавливается для ВСЕХ пользователей этого образа/компьютера.' }
+else { Write-Host "Пользователь: $env:USERDOMAIN\$env:USERNAME (оболочка заменится только для него)" }
 if (-not $Quiet) {
     if ((Read-Host 'Заменить интерфейс Windows на Nuxie? Введите ДА') -ne 'ДА') { Write-Host 'Отменено.'; exit 1 }
 }
@@ -62,6 +80,16 @@ foreach ($name in 'AppsUseLightTheme', 'SystemUsesLightTheme') {
     New-ItemProperty $theme -Name $name -Value 0 -PropertyType DWord -Force | Out-Null
 }
 
+if ($allUsers) {
+    # Keeps whatever this image shipped with (normally explorer.exe) so Restore-Windows.cmd
+    # and Uninstall.ps1 can put the machine-wide default back, same as the per-user backup above.
+    $machineBackup = 'HKLM:\SOFTWARE\NuxieShell'
+    if (-not (Test-Path $machineBackup)) {
+        New-Item $machineBackup -Force | Out-Null
+        $previous = (Get-ItemProperty $winlogon -Name Shell -ErrorAction SilentlyContinue).Shell
+        New-ItemProperty $machineBackup -Name DefaultShell -PropertyType String -Value ($previous ?? 'explorer.exe') | Out-Null
+    }
+}
 if (-not (Test-Path $winlogon)) { New-Item $winlogon -Force | Out-Null }
 New-ItemProperty $winlogon -Name Shell -PropertyType String -Force -Value "`"$target\NuxieShell.exe`" --shell" | Out-Null
 

@@ -36,6 +36,10 @@ internal static class Native
         public ulong totalPhys, availPhys, totalPage, availPage, totalVirtual, availVirtual, availExtended;
     }
 
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     public delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
 
@@ -122,6 +126,21 @@ internal static class Native
     {
         try
         {
+            GetWindowThreadProcessId(h, out var owner);
+            try
+            {
+                using var browser = Process.GetProcessById((int)owner);
+                if (Browser.Installed && browser.MainModule.FileName.StartsWith(Browser.Folder, StringComparison.OrdinalIgnoreCase))
+                    return Icons.Browser;
+            }
+            catch { }
+            // The window's own icon first: every Nuxie program runs from the same file.
+            if (SendMessageTimeout(h, 0x7F, (IntPtr)1, IntPtr.Zero, 2, 100, out var own) != IntPtr.Zero && own != IntPtr.Zero)
+            {
+                var image = Imaging.CreateBitmapSourceFromHIcon(own, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                image.Freeze();
+                return image; // The window owns this icon, so it is not destroyed here.
+            }
             GetWindowThreadProcessId(h, out var pid);
             using var p = Process.GetProcessById((int)pid);
             return FileIcon(p.MainModule.FileName);

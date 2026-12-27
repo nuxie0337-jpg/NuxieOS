@@ -1,5 +1,5 @@
 #Requires -RunAsAdministrator
-param([switch]$Quiet)
+param([switch]$Quiet, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:ProgramFiles 'NuxieShell'
 $winlogon = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'
@@ -24,6 +24,29 @@ New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'app\*') $target -Recurse -Force
 Copy-Item (Join-Path $PSScriptRoot 'Restore-Windows.cmd') $target -Force
 Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') $target -Force
+Copy-Item (Join-Path $PSScriptRoot 'BrowserExt') $target -Recurse -Force
+
+# Nuxie Browser: the official Supermium release, checked against its published SHA-256.
+if (-not $NoBrowser -and -not (Test-Path (Join-Path $target 'Supermium\chrome.exe'))) {
+    $url = 'https://github.com/win32ss/supermium/releases/download/v150-r4/supermium_150_64_nonsetup.zip'
+    $hash = '0012EEBEBD28308D1B188EA0E10B0AE6E52CE5C8EC56039C26E4383E9AEE63A9'
+    $temp = Join-Path $env:TEMP ([guid]::NewGuid())
+    try {
+        Write-Host 'Скачиваю браузер (около 180 МБ)...'
+        New-Item -ItemType Directory $temp | Out-Null
+        $zip = Join-Path $temp 'supermium.zip'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest $url -OutFile $zip -UseBasicParsing
+        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $hash) { throw 'контрольная сумма не совпала' }
+        Expand-Archive $zip $temp
+        Copy-Item (Join-Path $temp 'Supermium') $target -Recurse -Force
+    } catch {
+        Write-Warning "Браузер не установлен: $($_.Exception.Message). Остальное установится без него."
+    } finally {
+        Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 
 # Remember the current theme once, so that it can be put back.
 if (-not (Test-Path $backup)) {

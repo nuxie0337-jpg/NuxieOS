@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Nuxie Aero",
+  "version": "1.0",
+  "theme": {
+    "colors": {
+      "frame": [30, 45, 92],
+      "frame_inactive": [62, 76, 112],
+      "toolbar": [214, 228, 248],
+      "tab_text": [15, 25, 55],
+      "tab_background_text": [255, 255, 255],
+      "background_tab": [62, 84, 140],
+      "bookmark_text": [20, 30, 60],
+      "toolbar_button_icon": [30, 45, 92],
+      "omnibox_background": [255, 255, 255],
+      "omnibox_text": [10, 15, 30]
+    }
+  }
+}

@@ -46,7 +46,7 @@ internal sealed class DesktopWindow : ShellWindow
     private readonly WrapPanel _icons = new() { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Shell _shell;
 
-    public double RightInset { set => _icons.Margin = new Thickness(10, 10, value, Shell.BarHeight + 10); }
+    public void Inset(double right, double bottom) => _icons.Margin = new Thickness(10, 10, right, bottom + 10);
 
     public DesktopWindow(Shell shell) : base(false)
     {
@@ -60,9 +60,9 @@ internal sealed class DesktopWindow : ShellWindow
 
         var menu = new ContextMenu();
         menu.Items.Add(Item("Обновить", Refresh));
-        menu.Items.Add(Item("Открыть папку рабочего стола", () => Shell.Run(Desktop)));
+        menu.Items.Add(Item("Открыть папку рабочего стола", () => Apps.Start("explorer", Desktop)));
         menu.Items.Add(Item("Боковая панель", shell.ToggleSidebar));
-        menu.Items.Add(Item("Диспетчер задач", () => Shell.Run("taskmgr.exe")));
+        menu.Items.Add(Item("Диспетчер задач", () => Apps.Start("taskmgr")));
         root.ContextMenu = menu;
         Refresh();
     }
@@ -79,15 +79,19 @@ internal sealed class DesktopWindow : ShellWindow
     private void Refresh()
     {
         _icons.Children.Clear();
-        Add("Компьютер", Native.StockIcon(94), () => Shell.Run("explorer.exe", "shell:MyComputerFolder"));
-        Add("Корзина", Native.StockIcon(31), () => Shell.Run("explorer.exe", "shell:RecycleBinFolder"));
+        Add("Компьютер", Icons.Computer, () => Apps.Start("explorer"));
+        Add("Корзина", Icons.RecycleBin, () => Apps.Start("bin"));
+        foreach (var app in Apps.All.Where(x => x.Id != "explorer" && x.Id != "system"))
+            Add(app.Name, app.Icon(), () => Apps.Start(app.Id));
         try
         {
             var folders = new[] { Desktop, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory) };
             foreach (var path in folders.Where(Directory.Exists).SelectMany(Directory.EnumerateFileSystemEntries).Take(60))
             {
                 if ((File.GetAttributes(path) & FileAttributes.Hidden) != 0) continue;
-                Add(Path.GetFileNameWithoutExtension(path), Native.FileIcon(path), () => Shell.Run(path));
+                // A shortcut to a replaced program is already covered by the Nuxie icon above.
+                if (Apps.Hidden(Path.GetFileNameWithoutExtension(path), path)) continue;
+                Add(Path.GetFileNameWithoutExtension(path), Icons.ForPath(path), () => Apps.Open(path));
             }
         }
         catch (Exception ex) { Program.Log(ex.Message); }
@@ -142,6 +146,9 @@ internal sealed class TaskbarWindow : ShellWindow
     private readonly StackPanel _tasks = new() { Orientation = Orientation.Horizontal };
     private readonly Dictionary<IntPtr, (GlassButton Button, TextBlock Text)> _buttons = new();
     private readonly TextBlock _clock = Skin.Label("", 12);
+    private FrameworkElement _content;
+
+    public void Scale(double s) => _content.LayoutTransform = new ScaleTransform(s, s);
 
     public TaskbarWindow(Shell shell) : base(true)
     {
@@ -154,8 +161,9 @@ internal sealed class TaskbarWindow : ShellWindow
         orb.Margin = new Thickness(6, 1, 8, 1);
         orb.MouseEnter += (_, _) => orb.Source = Skin.Bitmap("orb_hover");
         orb.MouseLeave += (_, _) => orb.Source = Skin.Bitmap("orb_normal");
-        orb.MouseLeftButtonDown += (_, _) => orb.Source = Skin.Bitmap("orb_pressed");
-        orb.MouseLeftButtonUp += (_, _) => { orb.Source = Skin.Bitmap("orb_hover"); shell.ToggleStart(); };
+        var wasOpen = false;
+        orb.MouseLeftButtonDown += (_, _) => { wasOpen = shell.StartWasOpen; orb.Source = Skin.Bitmap("orb_pressed"); };
+        orb.MouseLeftButtonUp += (_, _) => { orb.Source = Skin.Bitmap("orb_hover"); if (wasOpen) shell.CloseStart(); else shell.ToggleStart(); };
         dock.Children.Add(orb);
 
         var show = new GlassButton(new Border { Width = 2 }, shell.ShowDesktop) { ToolTip = "Свернуть все окна" };
@@ -164,7 +172,7 @@ internal sealed class TaskbarWindow : ShellWindow
 
         var tray = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 10, 0) };
         tray.Children.Add(Tray("Звук", () => Shell.Run("sndvol.exe")));
-        tray.Children.Add(Tray("Сеть", () => Shell.Run("control.exe", "ncpa.cpl")));
+        tray.Children.Add(Tray("Сеть", () => Shell.Run("rundll32.exe", "shell32.dll,Control_RunDLL ncpa.cpl")));
         _clock.TextAlignment = TextAlignment.Center;
         _clock.Margin = new Thickness(10, 0, 0, 0);
         tray.Children.Add(_clock);
@@ -178,8 +186,14 @@ internal sealed class TaskbarWindow : ShellWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
         });
 
-        var frame = new Frame9("taskbar", 1) { Child = dock };
-        Content = frame;
+        _content = dock;
+        var root = new Grid();
+        root.Children.Add(new Frame9("taskbar", 1) { Child = dock });
+        var grip = Grip.Create(Cursors.SizeNS, () => shell.Resize(bar: Grip.Bottom(this) - Grip.Pointer(this).Y), shell.EndResize);
+        grip.Height = 5;
+        grip.VerticalAlignment = VerticalAlignment.Top;
+        root.Children.Add(grip);
+        Content = root;
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         timer.Tick += (_, _) => Update();
@@ -256,8 +270,7 @@ internal sealed class StartMenuWindow : ShellWindow
 {
     private const int Frequent = 9;
     private static readonly string[] Favourites =
-        { "Notepad", "Блокнот", "Calculator", "Калькулятор", "Paint", "Snipping Tool", "Ножницы", "WordPad",
-          "Remote Desktop Connection", "Подключение к удаленному рабочему столу", "Magnify", "Экранная лупа", "Command Prompt" };
+        { "Nuxie Браузер", "Проводник", "Блокнот", "Калькулятор", "Рисовалка", "Диспетчер задач", "Командная строка", "Панель управления", "О системе" };
 
     private readonly StackPanel _programs = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
@@ -329,18 +342,19 @@ internal sealed class StartMenuWindow : ShellWindow
         right.Children.Add(off);
 
         var places = new StackPanel { Margin = new Thickness(0, 30, 0, 0) };
-        places.Children.Add(Link(Environment.UserName, () => Shell.Run("explorer.exe", "shell:UsersFilesFolder")));
-        places.Children.Add(Link("Документы", () => Shell.Run("explorer.exe", "shell:Personal")));
-        places.Children.Add(Link("Изображения", () => Shell.Run("explorer.exe", "shell:My Pictures")));
-        places.Children.Add(Link("Музыка", () => Shell.Run("explorer.exe", "shell:My Music")));
+        string Folder(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        var profile = Folder(Environment.SpecialFolder.UserProfile);
+        places.Children.Add(Link(Environment.UserName, () => Apps.Start("explorer", profile)));
+        places.Children.Add(Link("Документы", () => Apps.Start("explorer", Folder(Environment.SpecialFolder.MyDocuments))));
+        places.Children.Add(Link("Изображения", () => Apps.Start("explorer", Folder(Environment.SpecialFolder.MyPictures))));
+        places.Children.Add(Link("Музыка", () => Apps.Start("explorer", Folder(Environment.SpecialFolder.MyMusic))));
         places.Children.Add(Line());
-        places.Children.Add(Link("Загрузки", () => Shell.Run("explorer.exe", "shell:Downloads")));
-        places.Children.Add(Link("Компьютер", () => Shell.Run("explorer.exe", "shell:MyComputerFolder")));
+        places.Children.Add(Link("Загрузки", () => Apps.Start("explorer", Path.Combine(profile, "Downloads"))));
+        places.Children.Add(Link("Компьютер", () => Apps.Start("explorer")));
         places.Children.Add(Line());
-        places.Children.Add(Link("Панель управления", () => Shell.Run("control.exe")));
-        places.Children.Add(Link("Устройства и принтеры", () => Shell.Run("control.exe", "printers")));
-        places.Children.Add(Link("Программы по умолчанию", () => Shell.Run("control.exe", "/name Microsoft.DefaultPrograms")));
-        places.Children.Add(Link("Справка и поддержка", () => Shell.Run("https://support.microsoft.com/windows")));
+        places.Children.Add(Link("Панель управления", () => Apps.Start("control")));
+        places.Children.Add(Link("Корзина", () => Apps.Start("bin")));
+        places.Children.Add(Link("О системе", () => Apps.Start("system")));
         right.Children.Add(places);
 
         var choices = new StackPanel { Width = 190 };
@@ -367,7 +381,7 @@ internal sealed class StartMenuWindow : ShellWindow
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 0, 58, 0), Cursor = Cursors.Hand
         };
-        avatar.MouseLeftButtonUp += (_, _) => { Hide(); Shell.Run("control.exe", "userpasswords"); };
+        avatar.MouseLeftButtonUp += (_, _) => { Hide(); Apps.Start("control"); };
         var root = new Grid();
         root.Children.Add(new Frame9("panel", 16) { Child = grid, Margin = new Thickness(0, 30, 0, 0) });
         root.Children.Add(avatar);
@@ -376,7 +390,19 @@ internal sealed class StartMenuWindow : ShellWindow
         Deactivated += (_, _) => { _power.IsOpen = false; Hide(); };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
         Scan();
+        // Deactivated never fires if Windows refused the menu the focus, so also watch the foreground.
+        var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        watch.Tick += (_, _) =>
+        {
+            var now = Native.GetForegroundWindow();
+            if (_before == IntPtr.Zero) _before = now;
+            else if (now != _before && now != Handle && !_power.IsOpen) Hide();
+        };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) HiddenAt = Environment.TickCount64; _before = IntPtr.Zero; watch.IsEnabled = IsVisible; };
     }
+
+    public long HiddenAt { get; private set; } = -1000;
+    private IntPtr _before; // The foreground window just after the menu opened.
 
     private static UIElement Line() =>
         new Border { Height = 1, Margin = new Thickness(6, 4, 6, 4), Background = new SolidColorBrush(Color.FromArgb(60, 170, 195, 255)) };
@@ -394,8 +420,10 @@ internal sealed class StartMenuWindow : ShellWindow
             {
                 var name = Path.GetFileNameWithoutExtension(file);
                 if (name.Contains("Uninstall", StringComparison.OrdinalIgnoreCase) || _all.Any(a => a.Name == name)) continue;
+                if (Apps.Hidden(name, file)) continue;
                 _all.Add((name, file));
             }
+        foreach (var app in Apps.All) _all.Add((app.Name, "nuxie:" + app.Id));
         _all.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
     }
 
@@ -417,7 +445,8 @@ internal sealed class StartMenuWindow : ShellWindow
         _scroll.ScrollToTop();
         foreach (var (name, path) in Matches())
         {
-            if (!_icons.TryGetValue(path, out var icon)) _icons[path] = icon = Native.FileIcon(path);
+            if (!_icons.TryGetValue(path, out var icon))
+                _icons[path] = icon = path.StartsWith("nuxie:") ? Apps.All.First(a => a.Id == path[6..]).Icon() : Native.FileIcon(path);
             _programs.Children.Add(new MenuRow(Skin.Row(icon, name, 32), () => Launch(name, path), 40));
         }
     }
@@ -428,7 +457,7 @@ internal sealed class StartMenuWindow : ShellWindow
         _uses[name] = _uses.GetValueOrDefault(name) + 1;
         try { Directory.CreateDirectory(Program.DataDir); File.WriteAllText(UsesFile, JsonSerializer.Serialize(_uses)); }
         catch (Exception ex) { Program.Log(ex.Message); }
-        Shell.Run(path);
+        if (path.StartsWith("nuxie:")) Apps.Start(path[6..]); else Shell.Run(path);
     }
 
     private void OpenFirst()
@@ -460,4 +489,29 @@ internal sealed class StartMenuWindow : ShellWindow
         base.OnSourceInitialized(e);
         AddExStyle(0x80);
     }
+}
+
+// An invisible strip on a panel edge that can be dragged to resize the panel.
+internal static class Grip
+{
+    public static Thumb Create(Cursor cursor, Action drag, Action done)
+    {
+        var area = new FrameworkElementFactory(typeof(Border));
+        area.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)));
+        var thumb = new Thumb { Cursor = cursor, Template = new ControlTemplate(typeof(Thumb)) { VisualTree = area }, Focusable = false };
+        thumb.DragDelta += (_, _) => drag();
+        thumb.DragCompleted += (_, _) => done();
+        return thumb;
+    }
+
+    // Screen position of the mouse in window units; unaffected by the window moving under it.
+    public static Point Pointer(Window w)
+    {
+        Native.GetCursorPos(out var p);
+        var scale = PresentationSource.FromVisual(w).CompositionTarget.TransformFromDevice;
+        return scale.Transform(new Point(p.X, p.Y));
+    }
+
+    public static double Bottom(Window w) => w.Top + w.Height;
+    public static double Right(Window w) => w.Left + w.Width;
 }

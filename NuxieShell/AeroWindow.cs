@@ -1,0 +1,134 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shell;
+
+namespace NuxieShell;
+
+// A window with its own glass frame, so Nuxie programs never show the Windows 11 title bar.
+internal class AeroWindow : Window
+{
+    private const double Caption = 30;
+    private readonly Border _body = new() { Background = Brushes.White };
+    private readonly Border _frame;
+    private readonly TextBlock _title = Skin.Label("", 12, Brushes.White);
+
+    protected UIElement Body { set => _body.Child = value; }
+
+    public AeroWindow(string title, ImageSource icon, double width, double height)
+    {
+        Title = title;
+        Icon = icon;
+        Width = width; Height = height; MinWidth = 260; MinHeight = 180;
+        WindowStyle = WindowStyle.None;
+        FontFamily = new FontFamily("Segoe UI");
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        UseLayoutRounding = true;
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CaptionHeight = Caption, ResizeBorderThickness = new Thickness(6),
+            GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
+        });
+
+        var bar = new DockPanel { Height = Caption };
+        var close = CaptionButton("✕", Color.FromRgb(200, 70, 55), Close);
+        var max = CaptionButton("▢", Color.FromRgb(90, 130, 200), () =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+        var min = CaptionButton("—", Color.FromRgb(90, 130, 200), () => WindowState = WindowState.Minimized);
+        foreach (var button in new[] { close, max, min }) { DockPanel.SetDock(button, Dock.Right); bar.Children.Add(button); }
+        var picture = Skin.Picture(icon, 18);
+        picture.Margin = new Thickness(8, 0, 6, 0);
+        DockPanel.SetDock(picture, Dock.Left);
+        bar.Children.Add(picture);
+        _title.Effect = new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 8, Color = Colors.Black };
+        bar.Children.Add(_title);
+
+        var dock = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Top);
+        dock.Children.Add(bar);
+        _body.Margin = new Thickness(6, 0, 6, 6);
+        dock.Children.Add(_body);
+        var glass = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, Caption), MappingMode = BrushMappingMode.Absolute };
+        glass.GradientStops.Add(new GradientStop(Color.FromRgb(125, 150, 200), 0));
+        glass.GradientStops.Add(new GradientStop(Color.FromRgb(62, 84, 140), .5));
+        glass.GradientStops.Add(new GradientStop(Color.FromRgb(30, 45, 92), .52));
+        glass.GradientStops.Add(new GradientStop(Color.FromRgb(52, 72, 125), 1));
+        _frame = new Border { Background = glass, BorderBrush = new SolidColorBrush(Color.FromRgb(15, 22, 45)), BorderThickness = new Thickness(1), Child = dock };
+        Content = _frame;
+        _title.Text = title;
+        Activated += (_, _) => _frame.Opacity = 1;
+        Deactivated += (_, _) => _frame.Opacity = .9;
+    }
+
+    protected void SetTitle(string title) => Title = _title.Text = title;
+
+    private static UIElement CaptionButton(string mark, Color color, Action click)
+    {
+        var button = new Border
+        {
+            Width = mark == "✕" ? 44 : 28, Height = 20, Margin = new Thickness(0, 0, mark == "✕" ? 6 : 1, 6),
+            CornerRadius = new CornerRadius(0, 0, 4, 4), BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(150, 220, 235, 255)),
+            Background = new LinearGradientBrush(Color.FromArgb(210, color.R, color.G, color.B), Color.FromArgb(120, color.R, color.G, color.B), 90),
+            Child = new TextBlock { Text = mark, Foreground = Brushes.White, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        };
+        WindowChrome.SetIsHitTestVisibleInChrome(button, true);
+        button.MouseEnter += (_, _) => button.Opacity = .75;
+        button.MouseLeave += (_, _) => button.Opacity = 1;
+        button.MouseLeftButtonUp += (_, _) => click();
+        return button;
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int size; public Native.RECT monitor, work; public int flags; }
+    [StructLayout(LayoutKind.Sequential)] private struct MINMAXINFO { public int rx, ry, maxW, maxH, x, y, minW, minH, trackW, trackH; }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        var square = 1; // DWMWCP_DONOTROUND
+        DwmSetWindowAttribute(handle, 33, ref square, 4);
+        HwndSource.FromHwnd(handle).AddHook(FitWorkArea);
+    }
+
+    // A borderless window would otherwise maximize over the taskbar.
+    private static IntPtr FitWorkArea(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
+    {
+        if (msg != 0x24) return IntPtr.Zero; // WM_GETMINMAXINFO
+        var info = new MONITORINFO { size = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref info)) return IntPtr.Zero;
+        var size = Marshal.PtrToStructure<MINMAXINFO>(l);
+        size.x = info.work.L - info.monitor.L;
+        size.y = info.work.T - info.monitor.T;
+        size.maxW = info.work.R - info.work.L;
+        size.maxH = info.work.B - info.work.T;
+        Marshal.StructureToPtr(size, l, false);
+        return IntPtr.Zero;
+    }
+
+    // Asks for one line of text; returns null when cancelled.
+    public static string Ask(Window owner, string question, string value)
+    {
+        var dialog = new AeroWindow(question, Icons.Page, 340, 140) { Owner = owner, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false };
+        var box = new TextBox { Text = value, Margin = new Thickness(10, 10, 10, 8), Padding = new Thickness(3) };
+        var ok = new Button { Content = "ОК", Width = 80, IsDefault = true, Margin = new Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = "Отмена", Width = 80, IsCancel = true };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(10, 0, 10, 10) };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var stack = new StackPanel();
+        stack.Children.Add(box);
+        stack.Children.Add(buttons);
+        dialog.Body = stack;
+        dialog.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return dialog.ShowDialog() == true && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
+    }
+}

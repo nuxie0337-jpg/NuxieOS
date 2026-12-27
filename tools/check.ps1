@@ -39,19 +39,6 @@ New-Item $oobe -Force | Out-Null
 New-ItemProperty $oobe -Name DisablePrivacyExperience -Value 1 -PropertyType DWord -Force | Out-Null
 function Calm { Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker, msoobe, wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 
-# ---- Network and battery helpers directly, so the fallback paths (no Wi-Fi/no battery, which is
-# exactly what this runner has) are confirmed before even looking at the UI. ----
-Add-Type -Path package\app\NuxieShell.dll -ErrorAction SilentlyContinue
-$asm = [System.Reflection.Assembly]::LoadFrom("$PWD\package\app\NuxieShell.dll")
-$netType = $asm.GetType('NuxieShell.Network')
-$status = $netType.GetMethod('Current').Invoke($null, $null)
-Note "1 network status: wifiPresent=$($status.WifiPresent) wifiOn=$($status.WifiOn) ssid=$($status.Ssid) wiredUp=$($status.WiredUp) wiredName=$($status.WiredName)"
-$batType = $asm.GetType('NuxieShell.Battery')
-$bstatus = $batType.GetMethod('Current').Invoke($null, $null)
-Note "2 battery status: present=$($bstatus.Present) percent=$($bstatus.Percent) charging=$($bstatus.Charging)"
-$plan = $batType.GetMethod('ActivePlan').Invoke($null, $null)
-Note "3 active power plan: $plan"
-
 # ---- UI: install, launch, open both flyouts ----
 powershell -NoProfile -ExecutionPolicy Bypass -File package\Install.ps1 -Quiet -NoBrowser
 Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0

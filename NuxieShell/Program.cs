@@ -78,6 +78,7 @@ public static class Program
     // Each Nuxie program is its own process, so a fault in one never takes the shell down.
     private static int RunApp(string id, string argument)
     {
+        if (id == "browser") { Browser.Start(argument); return 0; }
         var app = new Application();
         UseAeroTheme(app);
         app.DispatcherUnhandledException += (_, e) =>

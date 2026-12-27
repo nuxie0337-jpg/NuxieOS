@@ -126,6 +126,14 @@ internal static class Native
     {
         try
         {
+            GetWindowThreadProcessId(h, out var owner);
+            try
+            {
+                using var browser = Process.GetProcessById((int)owner);
+                if (Browser.Installed && browser.MainModule.FileName.StartsWith(Browser.Folder, StringComparison.OrdinalIgnoreCase))
+                    return Icons.Browser;
+            }
+            catch { }
             // The window's own icon first: every Nuxie program runs from the same file.
             if (SendMessageTimeout(h, 0x7F, (IntPtr)1, IntPtr.Zero, 2, 100, out var own) != IntPtr.Zero && own != IntPtr.Zero)
             {

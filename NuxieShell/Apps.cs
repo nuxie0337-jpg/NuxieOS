@@ -14,8 +14,9 @@ internal static class Apps
 {
     public sealed record App(string Id, string Name, Func<ImageSource> Icon, string[] Replaces);
 
-    public static readonly App[] All =
+    public static readonly App[] All = Available(new App[]
     {
+        new("browser", "Nuxie Браузер", () => Icons.Browser, new[] { "msedge.exe", "iexplore.exe" }),
         new("explorer", "Проводник", () => Icons.Folder, new[] { "explorer.exe" }),
         new("notepad", "Блокнот", () => Icons.Notepad, new[] { "notepad.exe", "wordpad.exe" }),
         new("calc", "Калькулятор", () => Icons.Calculator, new[] { "calc.exe" }),
@@ -24,7 +25,10 @@ internal static class Apps
         new("control", "Панель управления", () => Icons.ControlPanel, new[] { "control.exe" }),
         new("system", "О системе", () => Icons.SystemInfo, new[] { "winver.exe", "msinfo32.exe" }),
         new("terminal", "Командная строка", () => Icons.Terminal, new[] { "cmd.exe", "wt.exe" }),
-    };
+    });
+
+    // Without the downloaded browser, Edge stays where it is.
+    private static App[] Available(App[] apps) => Browser.Installed ? apps : apps.Where(a => a.Id != "browser").ToArray();
 
     private static readonly string[] HiddenNames =
     {
@@ -56,10 +60,12 @@ internal static class Apps
     }
 
     public static bool Hidden(string name, string path) =>
-        HiddenNames.Contains(name, StringComparer.OrdinalIgnoreCase) || Replacement(path) != null;
+        HiddenNames.Contains(name, StringComparer.OrdinalIgnoreCase) || Replacement(path) != null
+        || (Browser.Installed && name is "Microsoft Edge" or "Internet Explorer" or "Supermium");
 
     public static void Start(string id, string argument = null)
     {
+        if (id == "browser") { Browser.Start(argument); return; }
         if (id == "terminal")
         {
             // The classic console host, not Windows Terminal, and no version banner.

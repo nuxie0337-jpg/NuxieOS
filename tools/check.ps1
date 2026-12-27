@@ -2,7 +2,7 @@
 New-Item -ItemType Directory -Force shots | Out-Null
 dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
 if ($LASTEXITCODE) { throw 'Build failed' }
-Copy-Item NuxieShell/Package/* package/
+Copy-Item NuxieShell/Package/* package/ -Recurse
 Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {
   $text = Get-Content $_.FullName -Raw -Encoding utf8
   Set-Content $_.FullName $text -Encoding utf8 -NoNewline
@@ -49,40 +49,20 @@ Start-Sleep 3
 $exe = "$env:ProgramFiles\NuxieShell\NuxieShell.exe"
 Start-Process $exe -ArgumentList '--shell'
 Start-Sleep 25
-# Close the runner's own console windows so only Nuxie is in the picture.
-Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force
+function Calm { Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+Calm
 Key 0x5B 0; Key 0x44 0; Key 0x44 2; Key 0x5B 2
 Start-Sleep 4
 Shot desktop
-Key 0x5B 0; Key 0x5B 2; Start-Sleep 5
-Shot start-menu
-# Close the menu with the orb, as a user would.
-[W]::SetCursorPos(28, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height - 23) | Out-Null
-[W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 3
-Shot after-close
-
-Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force
-foreach ($tab in 'processes', 'performance', 'startup', 'services') {
-  $p = Start-Process $exe -ArgumentList '--app', 'taskmgr', $tab -PassThru
-  Start-Sleep 14
-  Shot "taskmgr-$tab"
-  "$tab alive=$(-not $p.HasExited)" | Add-Content shots/apps.txt
-  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-  Start-Sleep 1
-}
-# Search for a test process and end it from the keyboard.
-$victim = Start-Process ping -ArgumentList '-t', '127.0.0.1' -WindowStyle Hidden -PassThru
-$p = Start-Process $exe -ArgumentList '--app', 'taskmgr' -PassThru
-Start-Sleep 9
-# Click into the search box.
-[W]::SetCursorPos(560, 158) | Out-Null
-[W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
-[System.Windows.Forms.SendKeys]::SendWait('ping'); Start-Sleep 2
-Shot taskmgr-search
-[System.Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep 1
-[System.Windows.Forms.SendKeys]::SendWait('{DEL}'); Start-Sleep 3
-"victim killed=$($victim.HasExited)" | Add-Content shots/apps.txt
-Shot taskmgr-killed
-Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+"installed=$(Test-Path "$env:ProgramFiles\NuxieShell\Supermium\chrome.exe")" | Add-Content shots/apps.txt
+Start-Process $exe -ArgumentList '--app', 'browser'
+Start-Sleep 30
+Calm
+Shot browser-start
+Start-Process $exe -ArgumentList '--app', 'browser', 'https://github.com/nuxie0337-jpg/NuxieOS'
+Start-Sleep 20
+Calm
+Shot browser-site
+"browser processes=$(@(Get-Process chrome -ErrorAction SilentlyContinue | Where-Object Path -like '*NuxieShell*').Count)" | Add-Content shots/apps.txt
 $log = "$env:LOCALAPPDATA\NuxieShell\log.txt"
 if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }

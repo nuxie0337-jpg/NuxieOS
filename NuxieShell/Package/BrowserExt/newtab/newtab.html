@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Nuxie Браузер</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         font-family: "Segoe UI", sans-serif; color: #fff; background: #0a1440 url(wallpaper.png) center / cover; }
+  .glass { padding: 28px 40px; border-radius: 10px; text-align: center; border: 1px solid rgba(220,235,255,.5);
+           background: linear-gradient(rgba(150,180,235,.45), rgba(20,35,85,.75)); box-shadow: 0 8px 30px #0008; }
+  img { width: 72px; }
+  h1 { margin: 6px 0 2px; font-weight: 300; text-shadow: 0 0 10px #000; }
+  #clock { margin-bottom: 16px; opacity: .85; }
+  input { width: 360px; padding: 8px 10px; font-size: 15px; border: 1px solid #5a78b4; border-radius: 4px; }
+</style>
+</head>
+<body>
+  <div class="glass">
+    <img src="orb.png" alt="">
+    <h1>Nuxie Браузер</h1>
+    <div id="clock"></div>
+    <form action="https://www.google.com/search">
+      <input name="q" placeholder="Поиск в интернете" autocomplete="off">
+    </form>
+  </div>
+  <script src="newtab.js"></script>
+</body>
+</html>

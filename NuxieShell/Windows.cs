@@ -270,7 +270,7 @@ internal sealed class StartMenuWindow : ShellWindow
 {
     private const int Frequent = 9;
     private static readonly string[] Favourites =
-        { "Проводник", "Блокнот", "Калькулятор", "Рисовалка", "Диспетчер задач", "Командная строка", "Панель управления", "О системе" };
+        { "Nuxie Браузер", "Проводник", "Блокнот", "Калькулятор", "Рисовалка", "Диспетчер задач", "Командная строка", "Панель управления", "О системе" };
 
     private readonly StackPanel _programs = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };

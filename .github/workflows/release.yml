@@ -117,5 +117,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view v0.8.0 *> $null
-          if ($LASTEXITCODE) { gh release create v0.8.0 NuxieOS-0.8.zip --title "Nuxie OS 0.8" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
-          else { gh release upload v0.8.0 NuxieOS-0.8.zip --clobber }
+          if ($LASTEXITCODE) { gh release create v0.8.0 NuxieOS-0.8.zip package/Update.cmd --title "Nuxie OS 0.8" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
+          else { gh release upload v0.8.0 NuxieOS-0.8.zip package/Update.cmd --clobber }

@@ -24,6 +24,7 @@ New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'app\*') $target -Recurse -Force
 Copy-Item (Join-Path $PSScriptRoot 'Restore-Windows.cmd') $target -Force
 Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') $target -Force
+Copy-Item (Join-Path $PSScriptRoot 'Update.cmd') $target -Force
 Copy-Item (Join-Path $PSScriptRoot 'BrowserExt') $target -Recurse -Force
 
 # Nuxie Browser: the official Supermium release, checked against its published SHA-256.

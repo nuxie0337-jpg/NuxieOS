@@ -57,9 +57,10 @@ if ($LASTEXITCODE) { throw 'Image install failed' }
 Note "3 HKLM shell after -ForImage: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name Shell).Shell)"
 Note "3b remembered default: $((Get-ItemProperty 'HKLM:\SOFTWARE\NuxieShell' -Name DefaultShell).DefaultShell)"
 Note "3c HKCU shell (should be empty, not set per-user): $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name Shell -ErrorAction SilentlyContinue).Shell)"
-& "$env:ProgramFiles\NuxieShell\Restore-Windows.cmd" *> $null
+$restoreOutput = & "$env:ProgramFiles\NuxieShell\Restore-Windows.cmd" 2>&1
 Start-Sleep 2
-Note "4 HKLM shell after Restore-Windows.cmd: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name Shell).Shell)"
+Note "4 Restore-Windows.cmd output: $($restoreOutput -join ' | ')"
+Note "4b HKLM shell after Restore-Windows.cmd: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name Shell).Shell)"
 
 # ---- 5: lock screen + jiggle, in a normal per-user install ----
 Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0

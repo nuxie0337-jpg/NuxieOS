@@ -119,6 +119,7 @@ internal sealed class Shell
 
     public void ToggleStart()
     {
+        Program.Log($"TRACE toggle visible={_start.IsVisible} active={_start.IsActive}");
         if (_start.IsVisible) { _start.Hide(); return; }
         _start.Open();
     }

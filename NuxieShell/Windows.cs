@@ -397,7 +397,7 @@ internal sealed class StartMenuWindow : ShellWindow
             if (_before == IntPtr.Zero) _before = now;
             else if (now != _before && now != Handle && !_power.IsOpen) Hide();
         };
-        IsVisibleChanged += (_, _) => { _before = IntPtr.Zero; watch.IsEnabled = IsVisible; };
+        IsVisibleChanged += (_, _) => { Program.Log("TRACE start visible=" + IsVisible); _before = IntPtr.Zero; watch.IsEnabled = IsVisible; };
     }
 
     private IntPtr _before; // The foreground window just after the menu opened.

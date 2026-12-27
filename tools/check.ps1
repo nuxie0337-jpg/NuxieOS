@@ -59,6 +59,7 @@ Shot start-menu
 # Close the menu with the orb, as a user would.
 [W]::SetCursorPos(28, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height - 23) | Out-Null
 [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 3
+Shot after-close
 
 Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force
 foreach ($tab in 'processes', 'performance', 'startup', 'services') {

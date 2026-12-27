@@ -1,5 +1,0 @@
-processes alive=True
-performance alive=True
-startup alive=True
-services alive=True
-victim killed=True

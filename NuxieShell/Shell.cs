@@ -117,9 +117,12 @@ internal sealed class Shell
         Native.SetWorkArea(0x2F, 0, ref area, 2);
     }
 
+    // Pressing the orb takes the focus from the open menu, which hides it before the click is complete.
+    public bool StartWasOpen => _start.IsVisible || Environment.TickCount64 - _start.HiddenAt < 250;
+    public void CloseStart() => _start.Hide();
+
     public void ToggleStart()
     {
-        Program.Log($"TRACE toggle visible={_start.IsVisible} active={_start.IsActive}");
         if (_start.IsVisible) { _start.Hide(); return; }
         _start.Open();
     }

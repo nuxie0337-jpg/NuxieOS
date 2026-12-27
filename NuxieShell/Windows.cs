@@ -161,8 +161,9 @@ internal sealed class TaskbarWindow : ShellWindow
         orb.Margin = new Thickness(6, 1, 8, 1);
         orb.MouseEnter += (_, _) => orb.Source = Skin.Bitmap("orb_hover");
         orb.MouseLeave += (_, _) => orb.Source = Skin.Bitmap("orb_normal");
-        orb.MouseLeftButtonDown += (_, _) => orb.Source = Skin.Bitmap("orb_pressed");
-        orb.MouseLeftButtonUp += (_, _) => { orb.Source = Skin.Bitmap("orb_hover"); shell.ToggleStart(); };
+        var wasOpen = false;
+        orb.MouseLeftButtonDown += (_, _) => { wasOpen = shell.StartWasOpen; orb.Source = Skin.Bitmap("orb_pressed"); };
+        orb.MouseLeftButtonUp += (_, _) => { orb.Source = Skin.Bitmap("orb_hover"); if (wasOpen) shell.CloseStart(); else shell.ToggleStart(); };
         dock.Children.Add(orb);
 
         var show = new GlassButton(new Border { Width = 2 }, shell.ShowDesktop) { ToolTip = "Свернуть все окна" };
@@ -397,9 +398,10 @@ internal sealed class StartMenuWindow : ShellWindow
             if (_before == IntPtr.Zero) _before = now;
             else if (now != _before && now != Handle && !_power.IsOpen) Hide();
         };
-        IsVisibleChanged += (_, _) => { Program.Log("TRACE start visible=" + IsVisible); _before = IntPtr.Zero; watch.IsEnabled = IsVisible; };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) HiddenAt = Environment.TickCount64; _before = IntPtr.Zero; watch.IsEnabled = IsVisible; };
     }
 
+    public long HiddenAt { get; private set; } = -1000;
     private IntPtr _before; // The foreground window just after the menu opened.
 
     private static UIElement Line() =>

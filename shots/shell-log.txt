@@ -1,6 +1,0 @@
-2026-12-26T19:21:50 TRACE toggle visible=False active=False
-2026-12-26T19:21:50 TRACE start visible=True
-2026-12-26T19:21:55 TRACE start visible=False
-2026-12-26T19:21:55 TRACE toggle visible=False active=False
-2026-12-26T19:21:55 TRACE start visible=True
-2026-12-26T19:23:08 TRACE start visible=False

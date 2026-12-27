@@ -59,6 +59,9 @@ Start-Process $exe -ArgumentList '--app', 'browser'
 Start-Sleep 30
 Calm
 Shot browser-start
+Get-ChildItem "$env:ProgramFiles\NuxieShell\Supermium\*.cmd" | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName } | Set-Content shots/supermium-cmd.txt
+(New-Object -ComObject WScript.Shell).SendKeys('^t'); Start-Sleep 5
+Shot browser-newtab
 Start-Process $exe -ArgumentList '--app', 'browser', 'https://github.com/nuxie0337-jpg/NuxieOS'
 Start-Sleep 20
 Calm

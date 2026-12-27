@@ -60,6 +60,7 @@ jobs:
           Start-Sleep 3
           Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--shell'
           Start-Sleep 12
+          Shot clean
           Start-Process notepad
           Start-Sleep 6
           Shot desktop

@@ -20,6 +20,7 @@ public static class Program
         var mode = args.Length > 0 ? args[0] : "";
         if (mode == "--shell") return Supervise();
         if (mode == "--restore") { RestoreExplorer(); return 0; }
+        if (mode == "--app" && args.Length > 1) return RunApp(args[1], args.Length > 2 ? args[2] : null);
         return RunUi(mode == "--ui");
     }
 
@@ -67,11 +68,44 @@ public static class Program
             Log(e.Exception.ToString());
             e.Handled = false;
         };
+        UseAeroTheme(app);
         var shell = new Shell(app, shellMode);
         app.Startup += (_, _) => shell.Start();
         app.SessionEnding += (_, _) => app.Shutdown(0);
         return app.Run();
     }
+
+    // Each Nuxie program is its own process, so a fault in one never takes the shell down.
+    private static int RunApp(string id, string argument)
+    {
+        var app = new Application();
+        UseAeroTheme(app);
+        app.DispatcherUnhandledException += (_, e) =>
+        {
+            Log(e.Exception.ToString());
+            MessageBox.Show(e.Exception.Message, "Nuxie OS");
+            e.Handled = true;
+        };
+        Window window = id switch
+        {
+            "explorer" => new ExplorerWindow(argument),
+            "bin" => new RecycleBinWindow(),
+            "notepad" => new NotepadWindow(argument),
+            "calc" => new CalculatorWindow(),
+            "paint" => new PaintWindow(argument),
+            "taskmgr" => new TaskManagerWindow(),
+            "system" => new SystemWindow(),
+            _ => new ControlPanelWindow()
+        };
+        return app.Run(window);
+    }
+
+    // The Windows 7 control theme that ships with WPF.
+    private static void UseAeroTheme(Application app) =>
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("/PresentationFramework.Aero;component/themes/aero.normalcolor.xaml", UriKind.Relative)
+        });
 
     public static void Log(string text)
     {

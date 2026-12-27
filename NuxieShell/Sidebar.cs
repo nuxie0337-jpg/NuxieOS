@@ -18,6 +18,7 @@ internal sealed class SidebarWindow : ShellWindow
     private readonly Image _photo = new() { Height = 108, Stretch = Stretch.UniformToFill };
     private readonly TextBlock _cpuText = Skin.Label(""), _ramText = Skin.Label("");
     private readonly Image _cpuBar = Bar(), _ramBar = Bar();
+    private FrameworkElement _panel;
     private long _idle, _total;
     private int _ticks, _slide;
 
@@ -55,7 +56,18 @@ internal sealed class SidebarWindow : ShellWindow
         meters.Children.Add(Track(_ramBar));
         panel.Children.Add(Gadget("Система", meters));
 
-        Content = new Frame9("sidebar", 4) { Child = panel };
+        _panel = panel;
+        var root = new Grid();
+        root.Children.Add(new Frame9("sidebar", 4)
+        {
+            // Scrolls with the wheel when a wide sidebar makes the gadgets taller than the screen.
+            Child = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden }
+        });
+        var grip = Grip.Create(System.Windows.Input.Cursors.SizeWE, () => shell.Resize(sidebar: Grip.Right(this) - Grip.Pointer(this).X), shell.EndResize);
+        grip.Width = 6;
+        grip.HorizontalAlignment = HorizontalAlignment.Left;
+        root.Children.Add(grip);
+        Content = root;
         _photo.Source = Skin.Bitmap("wallpaper");
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -130,6 +142,8 @@ internal sealed class SidebarWindow : ShellWindow
         }
         catch (Exception ex) { Program.Log(ex.Message); }
     }
+
+    public void Scale(double s) => _panel.LayoutTransform = new ScaleTransform(s, s);
 
     protected override void OnSourceInitialized(EventArgs e)
     {

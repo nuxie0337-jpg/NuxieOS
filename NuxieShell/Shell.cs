@@ -15,6 +15,8 @@ namespace NuxieShell;
 public sealed class Settings
 {
     public bool Sidebar { get; set; } = true;
+    public double SidebarWidth { get; set; } = 190;
+    public double BarHeight { get; set; } = 46;
 
     private static string File_ => Path.Combine(Program.DataDir, "settings.json");
 
@@ -33,7 +35,8 @@ public sealed class Settings
 
 internal sealed class Shell
 {
-    public const double BarHeight = 46, SidebarWidth = 190;
+    public double BarHeight => Math.Clamp(Settings.BarHeight, 36, 80);
+    public double SidebarWidth => Math.Clamp(Settings.SidebarWidth, 140, 340);
 
     private readonly Application _app;
     public bool ShellMode { get; }
@@ -80,7 +83,19 @@ internal sealed class Shell
     private static double Scale(Window w) =>
         PresentationSource.FromVisual(w)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
 
-    public void Layout()
+    // Called while a panel edge is being dragged; the work area follows when the drag ends.
+    public void Resize(double? sidebar = null, double? bar = null)
+    {
+        if (sidebar is { } w) Settings.SidebarWidth = Math.Clamp(w, 140, 340);
+        if (bar is { } h) Settings.BarHeight = Math.Clamp(h, 36, 80);
+        Layout(false);
+    }
+
+    public void EndResize() { Settings.Save(); Layout(); }
+
+    public void Layout() => Layout(true);
+
+    private void Layout(bool workArea)
     {
         double w = SystemParameters.PrimaryScreenWidth, h = SystemParameters.PrimaryScreenHeight;
         // Preview mode leaves the Windows taskbar alone and stays inside the normal work area.
@@ -89,8 +104,10 @@ internal sealed class Shell
         _bar.Left = 0; _bar.Top = bottom - BarHeight; _bar.Width = w; _bar.Height = BarHeight;
         _side.Left = w - SidebarWidth; _side.Top = 0; _side.Width = SidebarWidth; _side.Height = bottom - BarHeight;
         _start.Left = 2; _start.Top = bottom - BarHeight - _start.Height;
-        _desktop.RightInset = Settings.Sidebar ? SidebarWidth : 0;
-        if (!ShellMode) return;
+        _bar.Scale(BarHeight / 46);
+        _side.Scale(SidebarWidth / 190);
+        _desktop.Inset(Settings.Sidebar ? SidebarWidth : 0, BarHeight);
+        if (!ShellMode || !workArea) return;
         var s = Scale(_bar);
         var area = new Native.RECT
         {
@@ -159,12 +176,18 @@ internal sealed class Shell
                 _winUsed = true;
                 Action action = key.vk switch
                 {
-                    'E' => () => Run("explorer.exe"),
+                    'E' => () => Apps.Start("explorer"),
+                    'I' => () => Apps.Start("control"),
                     'R' => RunDialog,
                     'D' => ShowDesktop,
                     _ => null
                 };
                 if (action != null) { _app.Dispatcher.BeginInvoke(action); return (IntPtr)1; }
+            }
+            else if (down && key.vk == 0x1B && Held(0x11) && Held(0x10))
+            {
+                _app.Dispatcher.BeginInvoke(new Action(() => Apps.Start("taskmgr")));
+                return (IntPtr)1;
             }
             else if (down && key.vk == 'E' && Held(0x11) && Held(0x12) && Held(0x10))
             {

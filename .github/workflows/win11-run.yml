@@ -15,9 +15,13 @@ jobs:
       - name: Run scenario
         shell: powershell
         run: ./tools/check.ps1
-      - name: Upload screenshots
+      - name: Dump screenshots as base64 (log-readable, no push/artifact needed)
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: shots
+        shell: powershell
+        run: |
+          Get-ChildItem shots -Filter *.png | ForEach-Object {
+            Write-Host "===BEGIN $($_.Name)==="
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for ($i = 0; $i -lt $b64.Length; $i += 200) { Write-Host $b64.Substring($i, [Math]::Min(200, $b64.Length - $i)) }
+            Write-Host "===END $($_.Name)==="
+          }

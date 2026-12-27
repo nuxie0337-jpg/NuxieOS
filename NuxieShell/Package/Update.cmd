@@ -44,9 +44,10 @@ try {
     # Running files cannot be overwritten, but they can be renamed out of the way.
     if ($installed) {
         Get-ChildItem $target -Filter '*.old' -Recurse | Remove-Item -Force -ErrorAction SilentlyContinue
-        $app = Join-Path $package 'app'
+        # TEMP can be a short 8.3 path; take the full name so that the relative paths below come out right.
+        $app = (Get-Item -LiteralPath (Join-Path $package 'app')).FullName
         $stamp = Get-Date -Format 'yyyyMMddHHmmss'
-        foreach ($file in Get-ChildItem $app -Recurse -File) {
+        foreach ($file in Get-ChildItem -LiteralPath $app -Recurse -File) {
             $old = Join-Path $target $file.FullName.Substring($app.Length + 1)
             if (Test-Path -LiteralPath $old) {
                 Move-Item -LiteralPath $old "$old.$stamp.old"

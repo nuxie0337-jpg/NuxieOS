@@ -9,6 +9,8 @@ Note "1 installed: $((Get-Item $exe).VersionInfo.FileVersion)"
 Start-Process $exe -ArgumentList '--shell'
 Start-Sleep 15
 Note "2 old shell processes: $(@(Get-Process NuxieShell).Count)"
+$ErrorActionPreference = 'Continue'
+Note "TEMP: $env:TEMP"
 $env:NUXIE_YES = '1'; $env:NUXIE_NOBROWSER = '1'
 $copy = "$env:TEMP\папка с пробелом (1)"
 New-Item -ItemType Directory $copy | Out-Null

@@ -91,7 +91,7 @@ Note "2e foreground: $([W]::Front())"
 RClick 500 300; Shot 04-empty-menu; Send '{ESC}'
 # Right click the first file icon (second column).
 RClick 142 50; Shot 05-icon-menu; Send '{ESC}'
-Click 142 50; Send '{DEL}'; Start-Sleep 2
+Calm; Click 142 50; Send '{DEL}'; Start-Sleep 2
 Note "3 after Delete on one icon, desktop: $((Get-ChildItem $desk | ForEach-Object Name) -join ' ')"
 
 Set-Setting @{ SlideFolder = 'C:\slides'; SlideSeconds = 0; SlidesAsWallpaper = $true }
@@ -124,7 +124,8 @@ RClick 256 316; Send '{DOWN 6}'; Send '{ENTER}'
 Note "8b after extract: $(Names); inside: $((Get-ChildItem C:\testdir\readme -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
 Click 693 177; Click 256 270
 Shot 17-preview
-Click 560 177; Send '{DOWN}'; Send '{ENTER}'
+Click 560 177; Shot 18a-view-list
+Click 545 216
 Shot 18-icons
 Click 929 487; Shot 19-next-slide
 Send '^+n'

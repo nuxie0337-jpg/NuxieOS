@@ -55,6 +55,8 @@ internal static class Native
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetWorkArea(uint a, uint p, ref RECT r, uint f);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] public static extern bool SetMinimized(uint a, uint p, ref MINIMIZEDMETRICS m, uint f);
+    [DllImport("user32.dll")] public static extern bool SetTaskmanWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool RegisterShellHookWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr SetWindowsHookEx(int id, HookProc p, IntPtr mod, uint thread);
     [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);

@@ -275,7 +275,7 @@ internal sealed class StartMenuWindow : ShellWindow
     {
         Title = "Nuxie Start";
         Topmost = true;
-        Width = 440; Height = 540;
+        Width = 474; Height = 540;
         try { _uses = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(UsesFile)) ?? new(); }
         catch { }
 

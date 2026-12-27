@@ -66,7 +66,11 @@ internal sealed class Shell
 
         if (!ShellMode) return;
         var metrics = new Native.MINIMIZEDMETRICS { cbSize = 20, iWidth = 154, iArrange = 8 }; // ARW_HIDE
-        Native.SetMinimized(0x2C, 20, ref metrics, 0);
+        if (!Native.SetMinimized(0x2C, 20, ref metrics, 0)) Program.Log("Minimized metrics were not applied");
+        // Windows hides minimized windows only once a task manager window is registered.
+        var taskbar = new WindowInteropHelper(_bar).Handle;
+        Native.SetTaskmanWindow(taskbar);
+        Native.RegisterShellHookWindow(taskbar);
         _hookProc = Keyboard;
         _hook = Native.SetWindowsHookEx(13, _hookProc, Native.GetModuleHandle(null), 0);
         SignalReady();

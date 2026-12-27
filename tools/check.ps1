@@ -1,4 +1,4 @@
-# Builds the shell, runs it in place of Explorer on a disposable runner and takes screenshots.
+﻿# Builds the shell, runs it in place of Explorer on a disposable runner and takes screenshots.
 New-Item -ItemType Directory -Force shots | Out-Null
 dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
 if ($LASTEXITCODE) { throw 'Build failed' }

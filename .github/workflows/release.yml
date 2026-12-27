@@ -1,0 +1,107 @@
+name: Build, test and release shell
+on:
+  push:
+    branches: [main]
+    paths: ['NuxieShell/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shell:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item NuxieShell/Package/* package/
+          # Windows PowerShell 5 and Notepad need a BOM to read Russian text.
+          Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {
+            $text = Get-Content $_.FullName -Raw -Encoding utf8
+            Set-Content $_.FullName $text -Encoding utf8BOM -NoNewline
+          }
+          Compress-Archive package/* NuxieOS-0.5.zip
+      - name: Install and run without Explorer
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+          powershell -NoProfile -ExecutionPolicy Bypass -File package\Install.ps1 -Quiet
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          $key = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon'
+          (Get-ItemProperty $key).Shell
+
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class W {
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+          }
+          '@
+          [W]::SetProcessDPIAware() | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD/shots/$name.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0
+          Stop-Process -Name explorer -Force
+          Start-Sleep 3
+          Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--shell'
+          Start-Sleep 12
+          Start-Process notepad
+          Start-Sleep 6
+          Shot desktop
+          [W]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero)
+          [W]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero)
+          Start-Sleep 5
+          Shot start-menu
+          if (Get-Process explorer -ErrorAction SilentlyContinue) { Write-Warning 'explorer is running' }
+
+          # Crash fallback: kill the UI process three times, Explorer must come back.
+          foreach ($i in 1..3) {
+            $ui = Get-CimInstance Win32_Process -Filter "Name='NuxieShell.exe'" | Where-Object CommandLine -like '*--ui*'
+            if (-not $ui) { throw "UI process missing before kill $i" }
+            Stop-Process -Id $ui.ProcessId -Force
+            Start-Sleep 6
+          }
+          if ((Get-ItemProperty $key).Shell) { throw 'Fallback did not restore the shell value' }
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { throw 'Explorer did not come back' }
+          Write-Host 'FALLBACK OK'
+
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\NuxieShell\Uninstall.ps1"
+          if (Test-Path "$env:ProgramFiles\NuxieShell") { throw 'Uninstall left files' }
+          Write-Host 'UNINSTALL OK'
+      - name: Save screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          $log = "$env:LOCALAPPDATA\NuxieShell\log.txt"
+          if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          New-Item -ItemType Directory -Force screenshots/0.5 | Out-Null
+          Copy-Item shots/* screenshots/0.5/ -Force
+          git add -f screenshots/0.5
+          git commit -m "Add 0.5 test results [run $env:GITHUB_RUN_NUMBER]"
+          git pull --rebase
+          git push
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.5.0 *> $null
+          if ($LASTEXITCODE) { gh release create v0.5.0 NuxieOS-0.5.zip --title "Nuxie OS 0.5" --notes "Замена оболочки. Сначала прочитайте ИНСТРУКЦИЯ.txt внутри архива." }
+          else { gh release upload v0.5.0 NuxieOS-0.5.zip --clobber }

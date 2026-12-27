@@ -33,6 +33,10 @@ public static class M {
 }
 '@
 function Click($x, $y) { [M]::SetCursorPos($x, $y) | Out-Null; [M]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [M]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep 1 }
+$oobe = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
+New-Item $oobe -Force | Out-Null
+New-ItemProperty $oobe -Name DisablePrivacyExperience -Value 1 -PropertyType DWord -Force | Out-Null
+function Calm { Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker, msoobe, wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
 function Drag($x1,$y1,$x2,$y2) {
   [M]::SetCursorPos($x1,$y1) | Out-Null; [M]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 150
   for ($i=1; $i -le 6; $i++) { [M]::SetCursorPos($x1+($x2-$x1)*$i/6, $y1+($y2-$y1)*$i/6) | Out-Null; Start-Sleep -Milliseconds 40 }
@@ -76,7 +80,7 @@ $bmp.Save("C:\lock.png"); $bmp.Dispose()
 $exe = "$env:ProgramFiles\NuxieShell\NuxieShell.exe"
 Start-Process $exe -ArgumentList '--shell'
 Start-Sleep 18
-Get-Process wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force
+Calm
 $p = Start-Process $exe -ArgumentList '--app', 'explorer', 'C:\' -PassThru
 Start-Sleep 8
 Shot 20-before-jiggle

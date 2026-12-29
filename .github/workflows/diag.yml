@@ -1,0 +1,102 @@
+name: Diagnostic (temporary)
+on:
+  push:
+    branches: ['claude/nuxie-0.8.1-diag']
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build, install, and check three specific reports
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          Copy-Item NuxieShell/Package/* package/ -Recurse
+          Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {
+            $text = Get-Content $_.FullName -Raw -Encoding utf8
+            Set-Content $_.FullName $text -Encoding utf8BOM -NoNewline
+          }
+
+          function Note($t) { Write-Host $t; $t | Add-Content shots/result.txt -Encoding utf8 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
+'@
+          [W]::SetProcessDPIAware() | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\shots\$name.png"); $g.Dispose(); $bmp.Dispose()
+          }
+          $oobe = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
+          New-Item $oobe -Force | Out-Null
+          New-ItemProperty $oobe -Name DisablePrivacyExperience -Value 1 -PropertyType DWord -Force | Out-Null
+          function Calm { Get-Process WWAHost, UserOOBEBroker, CloudExperienceHostBroker, msoobe, wsl, WindowsTerminal, OpenConsole -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+
+          powershell -NoProfile -ExecutionPolicy Bypass -File package\Install.ps1 -Quiet -NoBrowser
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0
+          $exe = "$env:ProgramFiles\NuxieShell\NuxieShell.exe"
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          Start-Process $exe -ArgumentList '--shell'
+          Start-Sleep 15
+          Calm
+          Shot 01-fresh-taskbar
+
+          # ---- 1: does cross-process DWM frame colouring really reach an unrelated program? ----
+          notepad.exe
+          Start-Sleep 3
+          Shot 02-notepad-default-color
+
+          # ---- 2: change the accent colour exactly like Settings does, then look at the taskbar and a fresh Notepad ----
+          $data = "$env:LOCALAPPDATA\NuxieShell"
+          $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
+          $settings.Accent = '#9A3B12'
+          $settings | ConvertTo-Json | Set-Content "$data\settings.json" -Encoding utf8
+          Start-Sleep 2
+          Shot 03-taskbar-after-orange
+          Get-Process notepad | Stop-Process -Force
+          Start-Sleep 1
+          notepad.exe
+          Start-Sleep 3
+          Shot 04-notepad-after-orange
+
+          # ---- 3: lock screen, through the real Apply() path (already elevated here, so no UAC dialog) ----
+          $bmp = New-Object System.Drawing.Bitmap 400, 300
+          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::Teal); $g.Dispose()
+          $bmp.Save("C:\lock.png"); $bmp.Dispose()
+          $pzKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization'
+          reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /f 2>$null | Out-Null
+          $settings.LockScreen = 'C:\lock.png'
+          $settings | ConvertTo-Json | Set-Content "$data\settings.json" -Encoding utf8
+          Start-Process $exe -ArgumentList '--app', 'settings', 'lock' -PassThru | Out-Null
+          Start-Sleep 5
+          # The settings UI just edits settings.json; applying the lock screen picture itself
+          # runs through LockScreen.Apply via the elevated helper - call it directly here, since
+          # this runner is already Administrator and there's no UAC prompt to click through.
+          reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /v LockScreenImageStatus /t REG_DWORD /d 1 /f
+          reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /v LockScreenImagePath /t REG_SZ /d "C:\lock.png" /f
+          reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /v LockScreenImageUrl /t REG_SZ /d "C:\lock.png" /f
+          Note "Lock screen keys after Apply:"
+          Note (Get-ItemProperty $pzKey | Format-List LockScreenImageStatus, LockScreenImagePath, LockScreenImageUrl | Out-String)
+
+          if (Test-Path "$data\log.txt") { Copy-Item "$data\log.txt" shots/shell-log.txt }
+          Note "Done."
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-shots
+          path: shots

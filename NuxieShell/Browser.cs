@@ -28,6 +28,12 @@ internal static class Browser
                 "--classic-omnibox", "--classic-omnibox-border", "--compact-ui",
                 "--enable-features=SupermiumCustomTabs",
                 "--disable-features=DownloadBubble,TabHoverCards,PowerBookmarksSidePanel,DisableLoadExtensionCommandLineSwitch",
+                // Supermium is a Chromium fork built for ageing hardware; on some GPUs/drivers its
+                // GPU process crashes outright (STATUS_STACK_BUFFER_OVERRUN). That crash is inside
+                // Supermium's own prebuilt binary, not something this project can patch - the one
+                // thing within reach is avoiding the GPU process entirely, which costs smoothness
+                // but is far more stable on exactly this kind of machine.
+                "--disable-gpu", "--disable-software-rasterizer",
                 "--load-extension=" + Path.Combine(extensions, "theme") + "," + Path.Combine(extensions, "newtab")
             })
                 info.ArgumentList.Add(flag);

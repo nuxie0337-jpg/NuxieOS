@@ -56,7 +56,27 @@ internal class AeroWindow : Window
         dock.Children.Add(bar);
         _body.Margin = new Thickness(6, 0, 6, 6);
         dock.Children.Add(_body);
-        var accent = Settings.Load().AccentColor();
+        _frame = new Border { BorderBrush = new SolidColorBrush(Color.FromRgb(15, 22, 45)), BorderThickness = new Thickness(1), Child = dock };
+        Content = _frame;
+        _title.Text = title;
+        RefreshAccent();
+        // The glass used to be painted once from whatever the accent was when the window
+        // opened, so a window left open while you picked a new colour never caught up.
+        // Re-reading it costs nothing and Activated fires every time you come back to it.
+        Activated += (_, _) => { _frame.Opacity = 1; RefreshAccent(); };
+        Deactivated += (_, _) => _frame.Opacity = .9;
+
+        if (Settings.Load().WindowJiggle) SetUpJiggle();
+    }
+
+    private string _accentHex;
+
+    private void RefreshAccent()
+    {
+        var settings = Settings.Load();
+        if (settings.Accent == _accentHex) return;
+        _accentHex = settings.Accent;
+        var accent = settings.AccentColor();
         Color Shade(double k) => k >= 0
             ? Color.FromRgb((byte)(accent.R + (255 - accent.R) * k), (byte)(accent.G + (255 - accent.G) * k), (byte)(accent.B + (255 - accent.B) * k))
             : Color.FromRgb((byte)(accent.R * (1 + k)), (byte)(accent.G * (1 + k)), (byte)(accent.B * (1 + k)));
@@ -65,13 +85,7 @@ internal class AeroWindow : Window
         glass.GradientStops.Add(new GradientStop(Shade(.18), .5));
         glass.GradientStops.Add(new GradientStop(Shade(0), .52));
         glass.GradientStops.Add(new GradientStop(Shade(.15), 1));
-        _frame = new Border { Background = glass, BorderBrush = new SolidColorBrush(Color.FromRgb(15, 22, 45)), BorderThickness = new Thickness(1), Child = dock };
-        Content = _frame;
-        _title.Text = title;
-        Activated += (_, _) => _frame.Opacity = 1;
-        Deactivated += (_, _) => _frame.Opacity = .9;
-
-        if (Settings.Load().WindowJiggle) SetUpJiggle();
+        _frame.Background = glass;
     }
 
     // A playful wobble while dragging, like a window on a spring. Cosmetic only, and only

@@ -30,7 +30,10 @@ public sealed class Settings
 
     // Look
     public string Accent { get; set; } = "#1E2D5C";
-    public double Tint { get; set; }
+    // 0 used to be the default, which meant picking a new accent colour changed nothing you
+    // could actually see on the taskbar or sidebar unless you also found and raised this
+    // slider yourself. A visible default makes "pick a colour" do something out of the box.
+    public double Tint { get; set; } = 70;
     public string Font { get; set; } = "Segoe UI";
     public double IconSize { get; set; } = 32;
 

@@ -103,9 +103,7 @@ internal sealed class DesktopWindow : ShellWindow
         var selected = Tiles.Where(t => t.Selected).Select(t => t.Key).ToHashSet();
         _icons.Children.Clear();
         _anchor = null;
-        Program.Log("Refresh: IconTheme=" + Settings.Load().IconTheme + " Midnight(before Computer)=" + (Settings.Load().IconTheme == "midnight"));
         Add("Компьютер", Icons.Computer, () => Apps.Start("explorer"), null);
-        Program.Log("Refresh: Midnight(after Computer, before RecycleBin)=" + (Settings.Load().IconTheme == "midnight"));
         Add("Корзина", Icons.RecycleBin, () => Apps.Start("bin"), null);
         foreach (var app in Apps.All.Where(x => x.Id is not ("explorer" or "system" or "settings")))
             Add(app.Name, app.Icon(), () => Apps.Start(app.Id), null);

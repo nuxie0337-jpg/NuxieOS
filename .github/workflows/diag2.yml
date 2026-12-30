@@ -69,6 +69,7 @@ jobs:
           Start-Process $exe -ArgumentList '--app', 'explorer'
           Start-Sleep 4
           Shot 04-explorer-midnight-icons
+          if (Test-Path "$data\log.txt") { Copy-Item "$data\log.txt" shots/shell-log.txt }
       - name: Save screenshots
         if: always()
         shell: pwsh

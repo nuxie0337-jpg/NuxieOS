@@ -93,9 +93,15 @@ jobs:
 
           if (Test-Path "$data\log.txt") { Copy-Item "$data\log.txt" shots/shell-log.txt }
           Note "Done."
-      - name: Upload screenshots
+      - name: Save screenshots
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: diag-shots
-          path: shots
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          New-Item -ItemType Directory -Force screenshots/diag | Out-Null
+          Copy-Item shots/* screenshots/diag/ -Force
+          git add -f screenshots/diag
+          git commit -m "Add diagnostic results [run $env:GITHUB_RUN_NUMBER]"
+          git pull --rebase
+          git push

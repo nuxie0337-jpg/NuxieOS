@@ -61,9 +61,12 @@ jobs:
           Shot 02-notepad-default-color
 
           # ---- 2: change the accent colour exactly like Settings does, then look at the taskbar and a fresh Notepad ----
+          # Nothing has touched Settings yet on a fresh install, so settings.json doesn't exist
+          # on disk at all (Settings.Load() only ever falls back to defaults in memory) - write
+          # one from scratch instead of trying to read-modify-write a file that isn't there.
           $data = "$env:LOCALAPPDATA\NuxieShell"
-          $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
-          $settings.Accent = '#9A3B12'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $settings = [pscustomobject]@{ Accent = '#9A3B12' }
           $settings | ConvertTo-Json | Set-Content "$data\settings.json" -Encoding utf8
           Start-Sleep 2
           Shot 03-taskbar-after-orange
@@ -79,10 +82,6 @@ jobs:
           $bmp.Save("C:\lock.png"); $bmp.Dispose()
           $pzKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Personalization'
           reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /f 2>$null | Out-Null
-          $settings.LockScreen = 'C:\lock.png'
-          $settings | ConvertTo-Json | Set-Content "$data\settings.json" -Encoding utf8
-          Start-Process $exe -ArgumentList '--app', 'settings', 'lock' -PassThru | Out-Null
-          Start-Sleep 5
           # The settings UI just edits settings.json; applying the lock screen picture itself
           # runs through LockScreen.Apply via the elevated helper - call it directly here, since
           # this runner is already Administrator and there's no UAC prompt to click through.

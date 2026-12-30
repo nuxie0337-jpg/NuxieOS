@@ -36,6 +36,12 @@ public sealed class Settings
     public double Tint { get; set; } = 70;
     public string Font { get; set; } = "Segoe UI";
     public double IconSize { get; set; } = 32;
+    // "system" reads Aero-era icons out of Windows itself (see Icons.cs); "midnight" is
+    // NuxieOS's own bundled icon set.
+    public string IconTheme { get; set; } = "system";
+    // A flatter, Windows-10-style look: no glass gradient on window title bars, and the
+    // user's own round Start button instead of the Aero orb.
+    public bool SimpleDesign { get; set; }
 
     // Wallpaper and slides
     public string Wallpaper { get; set; } = "";

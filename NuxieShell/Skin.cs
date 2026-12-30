@@ -32,6 +32,24 @@ internal static class Skin
         return Cache[name] = image;
     }
 
+    // A bundled .ico, such as one of NuxieOS's own Midnight Aero icons - unlike Bitmap(), not
+    // cached forever under one name, since several icon sets can share these short names.
+    public static BitmapSource Icon(string path)
+    {
+        if (Cache.TryGetValue(path, out var found)) return found;
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.UriSource = new Uri("pack://application:,,,/" + path);
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.EndInit();
+        image.Freeze();
+        return Cache[path] = image;
+    }
+
+    // The Start button: the Aero orb normally, or the user's own flat round icon in simple mode -
+    // that one has no separate hover/pressed art, so it just stays itself either way.
+    public static BitmapSource Orb(string state) => Settings.Load().SimpleDesign ? Bitmap("orb_simple") : Bitmap("orb_" + state);
+
     public static Image Picture(ImageSource source, double size)
     {
         var image = new Image { Source = source, Width = size, Height = size };

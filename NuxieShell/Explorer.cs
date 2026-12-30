@@ -260,14 +260,15 @@ internal sealed class ExplorerWindow : AeroWindow
     {
         string F(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
         _tree.Items.Add(Node("Рабочий стол", F(Environment.SpecialFolder.DesktopDirectory), Icons.Folder));
-        _tree.Items.Add(Node("Документы", F(Environment.SpecialFolder.MyDocuments), Icons.Folder));
-        _tree.Items.Add(Node("Загрузки", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads"), Icons.Folder));
+        _tree.Items.Add(Node("Документы", F(Environment.SpecialFolder.MyDocuments), Icons.Documents));
+        _tree.Items.Add(Node("Загрузки", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads"), Icons.Downloads));
         _tree.Items.Add(Node("Изображения", F(Environment.SpecialFolder.MyPictures), Icons.Picture));
-        _tree.Items.Add(Node("Музыка", F(Environment.SpecialFolder.MyMusic), Icons.Get("wmploc.dll", 19)));
+        _tree.Items.Add(Node("Музыка", F(Environment.SpecialFolder.MyMusic), Icons.Music));
         var computer = Node(Computer, Computer, Icons.Computer);
         // The drives go in first: expanding before that would look for a folder called "Компьютер".
         computer.Items.Clear();
-        foreach (var drive in DriveInfo.GetDrives()) computer.Items.Add(Node(drive.Name, drive.Name, Icons.Drive));
+        foreach (var drive in DriveInfo.GetDrives())
+            computer.Items.Add(Node(drive.Name, drive.Name, drive.Name.StartsWith("C") ? Icons.DriveC : Icons.Drive));
         computer.IsExpanded = true;
         _tree.Items.Add(computer);
         var bin = new TreeViewItem { Header = TreeHeader("Корзина", Icons.RecycleBin) };

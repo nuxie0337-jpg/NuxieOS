@@ -73,14 +73,14 @@ internal sealed class TaskbarWindow : ShellWindow
         Topmost = true;
         var dock = new DockPanel();
 
-        var orb = Skin.Picture(Skin.Bitmap("orb_normal"), 44);
+        var orb = Skin.Picture(Skin.Orb("normal"), 44);
         orb.Cursor = Cursors.Hand;
         orb.Margin = new Thickness(6, 1, 8, 1);
-        orb.MouseEnter += (_, _) => orb.Source = Skin.Bitmap("orb_hover");
-        orb.MouseLeave += (_, _) => orb.Source = Skin.Bitmap("orb_normal");
+        orb.MouseEnter += (_, _) => orb.Source = Skin.Orb("hover");
+        orb.MouseLeave += (_, _) => orb.Source = Skin.Orb("normal");
         var wasOpen = false;
-        orb.MouseLeftButtonDown += (_, _) => { wasOpen = shell.StartWasOpen; orb.Source = Skin.Bitmap("orb_pressed"); };
-        orb.MouseLeftButtonUp += (_, _) => { orb.Source = Skin.Bitmap("orb_hover"); if (wasOpen) shell.CloseStart(); else shell.ToggleStart(); };
+        orb.MouseLeftButtonDown += (_, _) => { wasOpen = shell.StartWasOpen; orb.Source = Skin.Orb("pressed"); };
+        orb.MouseLeftButtonUp += (_, _) => { orb.Source = Skin.Orb("hover"); if (wasOpen) shell.CloseStart(); else shell.ToggleStart(); };
         dock.Children.Add(orb);
 
         var show = new GlassButton(new Border { Width = 2 }, shell.ShowDesktop) { ToolTip = "Свернуть все окна" };

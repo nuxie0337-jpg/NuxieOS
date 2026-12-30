@@ -1,0 +1,8 @@
+Lock screen keys after Apply:
+
+LockScreenImageStatus : 1
+LockScreenImagePath   : C:\lock.png
+LockScreenImageUrl    : C:\lock.png
+
+
+Done.

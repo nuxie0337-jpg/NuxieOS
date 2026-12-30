@@ -1,23 +1,23 @@
-2026-12-30T12:20:39 Refresh: IconTheme=system Midnight(before Computer)=False
-2026-12-30T12:20:39 Refresh: Midnight(after Computer, before RecycleBin)=False
-2026-12-30T12:20:56 Refresh: IconTheme=midnight Midnight(before Computer)=True
-2026-12-30T12:20:56 M(Computer) OK 16x16
-2026-12-30T12:20:56 Refresh: Midnight(after Computer, before RecycleBin)=True
-2026-12-30T12:20:56 M(RecycleBin) OK 16x16
-2026-12-30T12:20:56 M(Notepad) OK 16x16
-2026-12-30T12:20:56 M(Calculator) OK 16x16
-2026-12-30T12:20:56 M(Settings) OK 16x16
-2026-12-30T12:20:56 M(Terminal) OK 16x16
-2026-12-30T12:20:58 M(Notepad) OK 16x16
-2026-12-30T12:21:02 M(Folder) OK 16x16
-2026-12-30T12:21:02 M(Folder) OK 16x16
-2026-12-30T12:21:02 M(Documents) OK 16x16
-2026-12-30T12:21:02 M(Downloads) OK 16x16
-2026-12-30T12:21:02 M(Pictures) OK 16x16
-2026-12-30T12:21:02 M(Music) OK 16x16
-2026-12-30T12:21:02 M(Computer) OK 16x16
-2026-12-30T12:21:02 M(DriveC) OK 16x16
-2026-12-30T12:21:02 M(Drive) OK 16x16
-2026-12-30T12:21:02 M(RecycleBin) OK 16x16
-2026-12-30T12:21:02 M(Drive) OK 16x16
-2026-12-30T12:21:02 M(Drive) OK 16x16
+2026-12-30T12:23:00 Refresh: IconTheme=system Midnight(before Computer)=False
+2026-12-30T12:23:00 Refresh: Midnight(after Computer, before RecycleBin)=False
+2026-12-30T12:23:18 Refresh: IconTheme=midnight Midnight(before Computer)=True
+2026-12-30T12:23:18 M(Computer) OK 256x256
+2026-12-30T12:23:18 Refresh: Midnight(after Computer, before RecycleBin)=True
+2026-12-30T12:23:18 M(RecycleBin) OK 256x256
+2026-12-30T12:23:18 M(Notepad) OK 256x256
+2026-12-30T12:23:18 M(Calculator) OK 256x256
+2026-12-30T12:23:18 M(Settings) OK 256x256
+2026-12-30T12:23:18 M(Terminal) OK 256x256
+2026-12-30T12:23:20 M(Notepad) OK 256x256
+2026-12-30T12:23:24 M(Folder) OK 256x256
+2026-12-30T12:23:24 M(Folder) OK 256x256
+2026-12-30T12:23:24 M(Documents) OK 256x256
+2026-12-30T12:23:24 M(Downloads) OK 256x256
+2026-12-30T12:23:24 M(Pictures) OK 256x256
+2026-12-30T12:23:24 M(Music) OK 256x256
+2026-12-30T12:23:24 M(Computer) OK 256x256
+2026-12-30T12:23:24 M(DriveC) OK 256x256
+2026-12-30T12:23:24 M(Drive) OK 256x256
+2026-12-30T12:23:24 M(RecycleBin) OK 256x256
+2026-12-30T12:23:24 M(Drive) OK 256x256
+2026-12-30T12:23:24 M(Drive) OK 256x256

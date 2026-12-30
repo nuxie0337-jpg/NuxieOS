@@ -1,0 +1,6 @@
+  Determining projects to restore...
+  Restored D:\a\NuxieOS\NuxieOS\NuxieShell\NuxieShell.csproj (in 8.05 sec).
+D:\a\NuxieOS\NuxieOS\NuxieShell\Explorer.cs(389,18): warning CS0108: 'ExplorerWindow.Show()' hides inherited member 'Window.Show()'. Use the new keyword if hiding was intended. [D:\a\NuxieOS\NuxieOS\NuxieShell\NuxieShell.csproj]
+D:\a\NuxieOS\NuxieOS\NuxieShell\Explorer.cs(503,18): warning CS0108: 'ExplorerWindow.Clip(bool)' hides inherited member 'UIElement.Clip'. Use the new keyword if hiding was intended. [D:\a\NuxieOS\NuxieOS\NuxieShell\NuxieShell.csproj]
+  NuxieShell -> D:\a\NuxieOS\NuxieOS\NuxieShell\bin\Release\net8.0-windows\win-x64\NuxieShell.dll
+  NuxieShell -> D:\a\NuxieOS\NuxieOS\package\app\

@@ -76,10 +76,27 @@ public sealed class Settings
 
     public static string FilePath => Path.Combine(Program.DataDir, "settings.json");
 
+    // Icons.cs and AeroWindow now call Load() on practically every frame (once per icon, once
+    // per window activation), which used to mean a fresh disk read and JSON parse each time -
+    // wasteful, and occasionally raced a concurrent write from the settings program and came
+    // back with a half-written file, silently falling back to plain defaults for that one call
+    // only. Memoizing on the file's own last-write time makes repeated calls free and makes a
+    // torn read fall back to the last known-good settings instead of defaults.
+    private static Settings _cache;
+    private static DateTime _cacheStamp;
+
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings(); }
-        catch { return new Settings(); }
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(FilePath);
+            if (_cache != null && stamp == _cacheStamp) return _cache;
+            var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            _cache = settings;
+            _cacheStamp = stamp;
+            return settings;
+        }
+        catch { return _cache ?? new Settings(); }
     }
 
     public void Save()

@@ -28,10 +28,10 @@ jobs:
           function Note($t) { Write-Host $t; $t | Add-Content shots/result.txt -Encoding utf8 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
-'@
+          using System;
+          using System.Runtime.InteropServices;
+          public static class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }
+          '@
           [W]::SetProcessDPIAware() | Out-Null
           function Shot($name) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

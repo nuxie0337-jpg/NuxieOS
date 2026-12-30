@@ -1,7 +1,7 @@
 name: Build, test and release shell
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
     paths: ['NuxieShell/**', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:

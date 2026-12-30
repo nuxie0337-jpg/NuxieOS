@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -31,6 +32,27 @@ internal static class Skin
         image.Freeze();
         return Cache[name] = image;
     }
+
+    // A bundled .ico, such as one of NuxieOS's own Midnight Aero icons - unlike Bitmap(), not
+    // cached forever under one name, since several icon sets can share these short names.
+    // These are multi-resolution icons (16px up to 256px in the same file); loading one as a
+    // plain BitmapImage decodes whichever frame happens to be first in the file, which for this
+    // set is the tiny 16px one blown up and blurry. Picking the largest frame instead is what
+    // every normal icon viewer does.
+    public static BitmapSource Icon(string path)
+    {
+        if (Cache.TryGetValue(path, out var found)) return found;
+        var info = Application.GetResourceStream(new Uri("pack://application:,,,/" + path));
+        using var stream = info.Stream;
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        var frame = decoder.Frames.OrderByDescending(f => f.PixelWidth).First();
+        frame.Freeze();
+        return Cache[path] = frame;
+    }
+
+    // The Start button: the Aero orb normally, or the user's own flat round icon in simple mode -
+    // that one has no separate hover/pressed art, so it just stays itself either way.
+    public static BitmapSource Orb(string state) => Settings.Load().SimpleDesign ? Bitmap("orb_simple") : Bitmap("orb_" + state);
 
     public static Image Picture(ImageSource source, double size)
     {

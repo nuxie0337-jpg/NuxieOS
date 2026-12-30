@@ -129,6 +129,11 @@ internal sealed class SettingsWindow : AeroWindow
             new[] { "Segoe UI", "Tahoma", "Verdana", "Calibri", "Trebuchet MS", "Georgia", "Consolas", "Comic Sans MS" }.Select(f => (f, f)).ToArray(),
             _s.Font, (s, v) => s.Font = v);
         Range(look, "Значки рабочего стола", 24, 64, _s.IconSize, (s, v) => s.IconSize = v, " px");
+        Choice(look, "Набор значков",
+            new[] { ("Системные (Aero)", "system"), ("Midnight Aero (свои значки Nuxie)", "midnight") },
+            _s.IconTheme, (s, v) => s.IconTheme = v);
+        Check(look, "Упрощённый вид (как в Windows 10): без эффекта стекла на окнах, свой значок «Пуск»",
+            _s.SimpleDesign, (s, v) => s.SimpleDesign = v);
 
         var wall = Page("Обои и слайды");
         Head(wall, "Обои");

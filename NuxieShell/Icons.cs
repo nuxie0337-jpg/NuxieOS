@@ -18,6 +18,10 @@ internal static class Icons
 
     private static readonly Dictionary<string, ImageSource> Cache = new();
 
+    private static bool Midnight => Settings.Load().IconTheme == "midnight";
+
+    private static ImageSource M(string name) => Skin.Icon("Assets/MidnightAero/" + name + ".ico");
+
     public static ImageSource Get(string file, int index)
     {
         var key = file + "," + index;
@@ -35,25 +39,44 @@ internal static class Icons
         return Cache[key] = image ?? Native.StockIcon(2);
     }
 
-    public static ImageSource Computer => Get("mstsc.exe", 10);
-    public static ImageSource Folder => Get("main.cpl", 12);
-    public static ImageSource Drive => Get("wmploc.dll", 81);
-    public static ImageSource Disc => Get("wmploc.dll", 7);
-    public static ImageSource Notepad => Get("notepad.exe", 0);
+    public static ImageSource Computer => Midnight ? M("Computer") : Get("mstsc.exe", 10);
+    public static ImageSource Folder => Midnight ? M("Folder") : Get("main.cpl", 12);
+    public static ImageSource Drive => Midnight ? M("Drive") : Get("wmploc.dll", 81);
+    public static ImageSource Disc => Midnight ? M("Drive") : Get("wmploc.dll", 7);
+    public static ImageSource Notepad => Midnight ? M("Notepad") : Get("notepad.exe", 0);
     public static ImageSource TaskManager => Get("mstsc.exe", 9);
-    public static ImageSource ControlPanel => Get("main.cpl", 7);
-    public static ImageSource Terminal => Get("cmd.exe", 0);
-    public static ImageSource SystemInfo => Get("sysdm.cpl", 0);
+    public static ImageSource ControlPanel => Midnight ? M("Settings") : Get("main.cpl", 7);
+    public static ImageSource Terminal => Midnight ? M("Terminal") : Get("cmd.exe", 0);
+    public static ImageSource SystemInfo => Midnight ? M("Settings") : Get("sysdm.cpl", 0);
     public static ImageSource Paint => Get("mstsc.exe", 12);
-    public static ImageSource Picture => Get("inetcpl.cpl", 58);
+    public static ImageSource Picture => Midnight ? M("Pictures") : Get("inetcpl.cpl", 58);
     public static ImageSource Page => Get("inetcpl.cpl", 14);
-    public static ImageSource Browser => Get("inetcpl.cpl", 5);
-    public static ImageSource Personalize => Get("themecpl.dll", 0);
+    public static ImageSource Browser => Midnight ? M("Browser") : Get("inetcpl.cpl", 5);
+    public static ImageSource Personalize => Midnight ? M("Settings") : Get("themecpl.dll", 0);
 
-    // No Aero recycle bin or calculator survives in the system, so these two are drawn here.
+    // NuxieOS's own icons for roles the system doesn't have a matching Aero bitmap for.
+    public static ImageSource Downloads => Midnight ? M("Downloads") : Folder;
+    public static ImageSource Documents => Midnight ? M("Documents") : Folder;
+    public static ImageSource Music => Midnight ? M("Music") : Folder;
+    public static ImageSource Video => Midnight ? M("Video") : Folder;
+    public static ImageSource DriveC => Midnight ? M("DriveC") : Drive;
+    public static ImageSource Network => Midnight ? M("Network") : Computer;
+    public static ImageSource User => Midnight ? M("User") : Get("mstsc.exe", 10);
+    public static ImageSource Search => Midnight ? M("Search") : Get("inetcpl.cpl", 14);
+    public static ImageSource Mail => Midnight ? M("Mail") : Browser;
+    public static ImageSource Messages => Midnight ? M("Messages") : Browser;
+    public static ImageSource Camera => Midnight ? M("Camera") : Picture;
+    public static ImageSource Gallery => Midnight ? M("Gallery") : Picture;
+    public static ImageSource Games => Midnight ? M("Games") : Get("mstsc.exe", 12);
+    public static ImageSource Player => Midnight ? M("Player") : Get("wmploc.dll", 49);
+    public static ImageSource Audio => Midnight ? M("Audio") : Get("wmploc.dll", 49);
+    public static ImageSource Clock => Midnight ? M("Clock") : Get("mstsc.exe", 9);
+
+    // No Aero recycle bin or calculator survives in the system, so these two are drawn here -
+    // unless the Midnight Aero set is on, which brought its own of both.
     private static ImageSource _bin, _calc;
 
-    public static ImageSource RecycleBin => _bin ??= Draw(dc =>
+    public static ImageSource RecycleBin => Midnight ? M("RecycleBin") : _bin ??= Draw(dc =>
     {
         var glass = new LinearGradientBrush(Color.FromArgb(230, 225, 242, 255), Color.FromArgb(210, 110, 155, 205), 0);
         var rim = new Pen(new SolidColorBrush(Color.FromRgb(70, 105, 150)), 1.5);
@@ -64,7 +87,9 @@ internal static class Icons
         dc.DrawLine(shine, new Point(21, 20), new Point(22, 41));
     });
 
-    public static ImageSource Calculator => _calc ??= Draw(dc =>
+    public static ImageSource RecycleBinFull => Midnight ? M("RecycleBinFull") : RecycleBin;
+
+    public static ImageSource Calculator => Midnight ? M("Calculator") : _calc ??= Draw(dc =>
     {
         var body = new LinearGradientBrush(Color.FromRgb(214, 228, 248), Color.FromRgb(105, 132, 180), 45);
         var edge = new Pen(new SolidColorBrush(Color.FromRgb(55, 75, 115)), 1.5);

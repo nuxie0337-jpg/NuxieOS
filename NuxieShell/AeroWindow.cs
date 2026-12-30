@@ -69,14 +69,21 @@ internal class AeroWindow : Window
         if (Settings.Load().WindowJiggle) SetUpJiggle();
     }
 
-    private string _accentHex;
+    private string _accentKey;
 
     private void RefreshAccent()
     {
         var settings = Settings.Load();
-        if (settings.Accent == _accentHex) return;
-        _accentHex = settings.Accent;
+        var key = settings.Accent + "|" + settings.SimpleDesign;
+        if (key == _accentKey) return;
+        _accentKey = key;
         var accent = settings.AccentColor();
+        if (settings.SimpleDesign)
+        {
+            // Windows 10 flattened the title bar to one solid colour; no gradient, no shine.
+            _frame.Background = new SolidColorBrush(accent);
+            return;
+        }
         Color Shade(double k) => k >= 0
             ? Color.FromRgb((byte)(accent.R + (255 - accent.R) * k), (byte)(accent.G + (255 - accent.G) * k), (byte)(accent.B + (255 - accent.B) * k))
             : Color.FromRgb((byte)(accent.R * (1 + k)), (byte)(accent.G * (1 + k)), (byte)(accent.B * (1 + k)));

@@ -19,7 +19,12 @@ internal static class Icons
     private static readonly Dictionary<string, ImageSource> Cache = new();
 
     private static bool Midnight => Settings.Load().IconTheme == "midnight";
-    private static ImageSource M(string name) => Skin.Icon("Assets/MidnightAero/" + name + ".ico");
+
+    private static ImageSource M(string name)
+    {
+        try { var r = Skin.Icon("Assets/MidnightAero/" + name + ".ico"); Program.Log("M(" + name + ") OK " + r.Width + "x" + r.Height); return r; }
+        catch (Exception ex) { Program.Log("M(" + name + ") FAILED: " + ex); throw; }
+    }
 
     public static ImageSource Get(string file, int index)
     {

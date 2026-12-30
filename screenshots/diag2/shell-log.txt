@@ -1,4 +1,23 @@
-2026-12-30T12:18:21 Refresh: IconTheme=system Midnight(before Computer)=False
-2026-12-30T12:18:21 Refresh: Midnight(after Computer, before RecycleBin)=False
-2026-12-30T12:18:38 Refresh: IconTheme=midnight Midnight(before Computer)=True
-2026-12-30T12:18:38 Refresh: Midnight(after Computer, before RecycleBin)=True
+2026-12-30T12:20:39 Refresh: IconTheme=system Midnight(before Computer)=False
+2026-12-30T12:20:39 Refresh: Midnight(after Computer, before RecycleBin)=False
+2026-12-30T12:20:56 Refresh: IconTheme=midnight Midnight(before Computer)=True
+2026-12-30T12:20:56 M(Computer) OK 16x16
+2026-12-30T12:20:56 Refresh: Midnight(after Computer, before RecycleBin)=True
+2026-12-30T12:20:56 M(RecycleBin) OK 16x16
+2026-12-30T12:20:56 M(Notepad) OK 16x16
+2026-12-30T12:20:56 M(Calculator) OK 16x16
+2026-12-30T12:20:56 M(Settings) OK 16x16
+2026-12-30T12:20:56 M(Terminal) OK 16x16
+2026-12-30T12:20:58 M(Notepad) OK 16x16
+2026-12-30T12:21:02 M(Folder) OK 16x16
+2026-12-30T12:21:02 M(Folder) OK 16x16
+2026-12-30T12:21:02 M(Documents) OK 16x16
+2026-12-30T12:21:02 M(Downloads) OK 16x16
+2026-12-30T12:21:02 M(Pictures) OK 16x16
+2026-12-30T12:21:02 M(Music) OK 16x16
+2026-12-30T12:21:02 M(Computer) OK 16x16
+2026-12-30T12:21:02 M(DriveC) OK 16x16
+2026-12-30T12:21:02 M(Drive) OK 16x16
+2026-12-30T12:21:02 M(RecycleBin) OK 16x16
+2026-12-30T12:21:02 M(Drive) OK 16x16
+2026-12-30T12:21:02 M(Drive) OK 16x16

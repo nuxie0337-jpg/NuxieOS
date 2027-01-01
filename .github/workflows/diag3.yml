@@ -130,14 +130,31 @@ jobs:
             } else {
               Write-Host 'Could not find archive.zip row via UIA'
             }
+            # Search while still browsing inside the zip must no-op cleanly, not throw
+            # (this used to crash with a DirectoryNotFoundException before the InArchive guard).
             Start-Sleep 1
             $win.SetFocus()
+            [System.Windows.Forms.SendKeys]::SendWait('^f')
+            Start-Sleep 1
+            [System.Windows.Forms.SendKeys]::SendWait('inner')
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+            Start-Sleep 2
+            Shot 05-search-inside-zip-noop
+
+            # Back to a real folder: Up twice (out of Sub, out of the zip), then search for real.
+            [W]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero) # Alt down
+            [W]::keybd_event(0x26, 0, 0, [UIntPtr]::Zero) # Up arrow down
+            [W]::keybd_event(0x26, 0, 2, [UIntPtr]::Zero) # Up arrow up
+            [W]::keybd_event(0x26, 0, 0, [UIntPtr]::Zero)
+            [W]::keybd_event(0x26, 0, 2, [UIntPtr]::Zero)
+            [W]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero) # Alt up
+            Start-Sleep 2
             [System.Windows.Forms.SendKeys]::SendWait('^f')
             Start-Sleep 1
             [System.Windows.Forms.SendKeys]::SendWait('notes')
             [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
             Start-Sleep 2
-            Shot 05-search-by-name
+            Shot 06-search-by-name
           } else {
             Write-Host 'Explorer window not found via UIA'
           }

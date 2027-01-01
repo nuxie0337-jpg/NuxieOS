@@ -71,8 +71,15 @@ jobs:
             $cond = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty, $name)
             $el = $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
             if (-not $el) { return $false }
+            $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+            $node = $el
+            for ($i = 0; $i -lt 6 -and $node -ne $null; $i++) {
+              if ($node.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem) { break }
+              $node = $walker.GetParent($node)
+            }
+            if (-not $node) { $node = $el }
             try {
-              $sel = $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+              $sel = $node.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
               $sel.Select()
             } catch { Write-Host "select failed for $name`: $_" }
             return $true

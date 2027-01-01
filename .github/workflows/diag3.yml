@@ -81,6 +81,7 @@ jobs:
             try {
               $sel = $node.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
               $sel.Select()
+              $node.SetFocus()
             } catch { Write-Host "select failed for $name`: $_" }
             return $true
           }

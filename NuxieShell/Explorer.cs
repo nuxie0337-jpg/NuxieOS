@@ -62,11 +62,14 @@ internal sealed class ExplorerWindow : AeroWindow
     private readonly StackPanel _crumbs = new() { Orientation = Orientation.Horizontal };
     private readonly TextBox _address = new() { Visibility = Visibility.Collapsed, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBox _search = new() { Width = 150, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Поиск в этой папке и вложенных" };
+    private readonly CheckBox _inContent = new() { Content = "в тексте файлов", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Искать ещё и внутри текстовых файлов, не только по имени" };
     private readonly TreeView _tree = new() { BorderThickness = new Thickness(0), Background = new SolidColorBrush(Color.FromRgb(238, 243, 251)) };
     private readonly TextBlock _status = Skin.Label("", 11, Brushes.DimGray);
     private readonly Border _preview = new() { Width = 200, Padding = new Thickness(8), Visibility = Visibility.Collapsed, BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1, 0, 0, 0) };
     private readonly Button _back, _forward, _up;
     private readonly CheckBox _hidden = new() { Content = "Скрытые", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+    private readonly TreeViewItem _favoritesRoot = new() { Header = TreeHeader("Избранное", Icons.Favorites), IsExpanded = true };
+    private Button _newFolder, _cut, _copy, _paste, _delete;
     private readonly DispatcherTimer _later = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private FileSystemWatcher _watcher;
     private CancellationTokenSource _searching;
@@ -79,6 +82,8 @@ internal sealed class ExplorerWindow : AeroWindow
     private Place Here => (Place)((TabItem)_tabs.SelectedItem).Tag;
     private string Current => Here.Path;
     private bool InFolder => Current != Computer;
+    private bool InArchive => Archive.IsInside(Current);
+    private bool CanChange => InFolder && !InArchive;
 
     public ExplorerWindow(string start) : base("Проводник", Icons.Folder, 900, 560)
     {
@@ -92,6 +97,8 @@ internal sealed class ExplorerWindow : AeroWindow
         foreach (var button in new[] { _back, _forward, _up }) { DockPanel.SetDock(button, Dock.Left); navigation.Children.Add(button); }
         DockPanel.SetDock(_search, Dock.Right);
         navigation.Children.Add(_search);
+        DockPanel.SetDock(_inContent, Dock.Right);
+        navigation.Children.Add(_inContent);
         var lens = Skin.Label("Поиск:", 12, Brushes.DimGray);
         lens.Margin = new Thickness(8, 0, 4, 0);
         DockPanel.SetDock(lens, Dock.Right);
@@ -123,14 +130,17 @@ internal sealed class ExplorerWindow : AeroWindow
         var pane = new CheckBox { Content = "Просмотр", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         pane.Click += (_, _) => { _preview.Visibility = pane.IsChecked == true ? Visibility.Visible : Visibility.Collapsed; Selection(); };
         _hidden.Click += (_, _) => Fill();
-        var commands = Ui.Bar(Ui.Button("Новая вкладка", () => AddTab(Current)), Ui.Button("Новая папка", NewFolder),
-            Ui.Button("Вырезать", () => Clip(true)), Ui.Button("Копировать", () => Clip(false)), Ui.Button("Вставить", Paste),
-            Ui.Button("Удалить", () => Delete(false)), view, _hidden, pane);
+        _newFolder = Ui.Button("Новая папка", NewFolder);
+        _cut = Ui.Button("Вырезать", () => Clip(true));
+        _copy = Ui.Button("Копировать", () => Clip(false));
+        _paste = Ui.Button("Вставить", Paste);
+        _delete = Ui.Button("Удалить", () => Delete(false));
+        var commands = Ui.Bar(Ui.Button("Новая вкладка", () => AddTab(Current)), _newFolder, _cut, _copy, _paste, _delete, view, _hidden, pane);
         commands.Margin = new Thickness(4, 2, 4, 4);
 
         _list.ContextMenu = new ContextMenu();
         _list.ContextMenuOpening += (_, _) => BuildMenu(_list.ContextMenu);
-        _list.SelectionChanged += (_, _) => Selection();
+        _list.SelectionChanged += (_, _) => { Selection(); UpdateCommandState(); };
         _list.MouseDoubleClick += (_, e) => { if (ItemAt(e.OriginalSource) is { } entry) Open(entry); };
         _list.PreviewMouseLeftButtonDown += (_, e) => _press = ItemAt(e.OriginalSource) != null ? e.GetPosition(_list) : null;
         _list.PreviewMouseMove += StartDrag;
@@ -208,7 +218,7 @@ internal sealed class ExplorerWindow : AeroWindow
 
     private void Go(string path)
     {
-        if (path != Computer && !Directory.Exists(path)) return;
+        if (path != Computer && !Directory.Exists(path) && !Archive.IsInside(path)) return;
         if (path == Current) { Fill(); return; }
         Here.Back.Push(Current);
         Here.Forward.Clear();
@@ -221,7 +231,7 @@ internal sealed class ExplorerWindow : AeroWindow
         while (from.Count > 0)
         {
             var path = from.Pop();
-            if (path != Computer && !Directory.Exists(path)) continue;
+            if (path != Computer && !Directory.Exists(path) && !Archive.IsInside(path)) continue;
             to.Push(Current);
             Here.Path = path;
             Fill();
@@ -259,6 +269,8 @@ internal sealed class ExplorerWindow : AeroWindow
     private void BuildTree()
     {
         string F(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        _tree.Items.Add(_favoritesRoot);
+        RebuildFavorites();
         _tree.Items.Add(Node("Рабочий стол", F(Environment.SpecialFolder.DesktopDirectory), Icons.Folder));
         _tree.Items.Add(Node("Документы", F(Environment.SpecialFolder.MyDocuments), Icons.Documents));
         _tree.Items.Add(Node("Загрузки", Path.Combine(F(Environment.SpecialFolder.UserProfile), "Downloads"), Icons.Downloads));
@@ -274,6 +286,39 @@ internal sealed class ExplorerWindow : AeroWindow
         var bin = new TreeViewItem { Header = TreeHeader("Корзина", Icons.RecycleBin) };
         bin.PreviewMouseLeftButtonUp += (_, _) => Apps.Start("bin");
         _tree.Items.Add(bin);
+    }
+
+    // Archives are browsed read-only - cutting, pasting or deleting inside one makes no sense,
+    // since there's nothing on disk at that "path" to act on.
+    private void UpdateCommandState()
+    {
+        _newFolder.IsEnabled = CanChange;
+        _paste.IsEnabled = CanChange;
+        _cut.IsEnabled = CanChange && Selected.Count > 0;
+        _copy.IsEnabled = InFolder && Selected.Count > 0;
+        _delete.IsEnabled = CanChange && Selected.Count > 0;
+    }
+
+    private void RebuildFavorites()
+    {
+        _favoritesRoot.Items.Clear();
+        foreach (var path in Settings.Load().Favorites)
+        {
+            if (!Directory.Exists(path)) continue;
+            var node = Node(Path.GetFileName(path) is { Length: > 0 } n ? n : path, path, Icons.Folder);
+            var menu = new ContextMenu();
+            menu.Items.Add(DesktopWindow.Item("Убрать из избранного", () => { Settings.Change(s => s.Favorites.Remove(path)); RebuildFavorites(); }));
+            node.ContextMenu = menu;
+            _favoritesRoot.Items.Add(node);
+        }
+    }
+
+    private bool IsFavorite(string path) => Settings.Load().Favorites.Contains(path);
+
+    private void ToggleFavorite(string path)
+    {
+        Settings.Change(s => { if (!s.Favorites.Remove(path)) s.Favorites.Add(path); });
+        RebuildFavorites();
     }
 
     private static StackPanel TreeHeader(string name, ImageSource icon)
@@ -331,6 +376,8 @@ internal sealed class ExplorerWindow : AeroWindow
                         Type = drive.IsReady ? "Свободно " + Entry.Format(drive.AvailableFreeSpace) + " из " + Entry.Format(drive.TotalSize) : "Нет диска",
                         Size = drive.IsReady ? drive.TotalSize : null
                     });
+            else if (Archive.TrySplit(Current, out var zip, out var inner))
+                _entries = Archive.List(zip, inner);
             else
                 _entries = new DirectoryInfo(Current).EnumerateFileSystemInfos("*", Options(false)).Take(5000).Select(Entry.From).ToList();
         }
@@ -339,6 +386,7 @@ internal sealed class ExplorerWindow : AeroWindow
         foreach (var entry in _entries.Where(x => selected.Contains(x.Path_))) _list.SelectedItems.Add(entry);
         if (problem != null) _status.Text = problem;
         Watch();
+        UpdateCommandState();
     }
 
     private EnumerationOptions Options(bool deep) => new()
@@ -351,7 +399,7 @@ internal sealed class ExplorerWindow : AeroWindow
     {
         _watcher?.Dispose();
         _watcher = null;
-        if (!InFolder) return;
+        if (!InFolder || InArchive) return;
         try
         {
             _watcher = new FileSystemWatcher(Current) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size };
@@ -372,11 +420,12 @@ internal sealed class ExplorerWindow : AeroWindow
         var root = Current;
         var options = Options(true);
         _status.Text = "Поиск…";
+        var inContent = _inContent.IsChecked == true;
         try
         {
             var found = await Task.Run(() => new DirectoryInfo(root).EnumerateFileSystemInfos("*", options)
                 .TakeWhile(_ => !cancel.IsCancellationRequested)
-                .Where(i => i.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                .Where(i => i.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) || inContent && Contains(i, query))
                 .Take(1000).Select(Entry.From).ToList());
             if (cancel.IsCancellationRequested) return;
             _entries = found;
@@ -384,6 +433,16 @@ internal sealed class ExplorerWindow : AeroWindow
             _status.Text = "Найдено: " + found.Count;
         }
         catch (Exception ex) { _status.Text = ex.Message; }
+    }
+
+    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".txt", ".log", ".ini", ".md", ".json", ".xml", ".cs", ".bat", ".ps1", ".cmd", ".csv", ".yml", ".yaml", ".html", ".css", ".js" };
+
+    private static bool Contains(FileSystemInfo info, string query)
+    {
+        if (info is not FileInfo file || !TextExtensions.Contains(file.Extension) || file.Length > 5_000_000) return false;
+        try { return File.ReadAllText(file.FullName).Contains(query, StringComparison.CurrentCultureIgnoreCase); }
+        catch { return false; }
     }
 
     private void Show()
@@ -497,33 +556,37 @@ internal sealed class ExplorerWindow : AeroWindow
 
     private void Open(Entry entry)
     {
-        if (entry.IsFolder) Go(entry.Path_); else Apps.Open(entry.Path_);
+        if (entry.IsFolder) { Go(entry.Path_); return; }
+        if (!InArchive && entry.Path_.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) { Go(entry.Path_); return; }
+        if (Archive.TrySplit(entry.Path_, out var zip, out var inner))
+            FileActions.Try(() => Apps.Open(Archive.ExtractToTemp(zip, inner)));
+        else Apps.Open(entry.Path_);
     }
 
     private void Clip(bool cut) => FileActions.ToClipboard(Selected, cut);
 
     private void Paste()
     {
-        if (!InFolder) return;
+        if (!CanChange) return;
         FileActions.Paste(Current);
         Fill(true);
     }
 
     private void Delete(bool permanent)
     {
-        if (!InFolder || Selected.Count == 0) return;
+        if (!CanChange || Selected.Count == 0) return;
         FileActions.Delete(Selected, permanent);
         Fill();
     }
 
     private void Rename()
     {
-        if (InFolder && Selected.Count == 1 && FileActions.Rename(this, Selected[0])) Fill();
+        if (CanChange && Selected.Count == 1 && FileActions.Rename(this, Selected[0])) Fill();
     }
 
     private void NewFolder()
     {
-        if (InFolder && FileActions.NewFolder(this, Current)) Fill();
+        if (CanChange && FileActions.NewFolder(this, Current)) Fill();
     }
 
     private void Compress() => FileActions.Try(() =>
@@ -559,9 +622,17 @@ internal sealed class ExplorerWindow : AeroWindow
             var one = chosen.Count == 1;
             Add("Открыть", () => Open(first));
             if (first.IsFolder) Add("Открыть в новой вкладке", () => AddTab(first.Path_), one);
+            if (first.IsFolder && !InArchive) Add(IsFavorite(first.Path_) ? "Убрать из избранного" : "Добавить в избранное", () => ToggleFavorite(first.Path_), one);
             if (_search.Text.Length > 0) Add("Расположение файла", () => Go(first.Where), one);
             menu.Items.Add(new Separator());
-            if (!first.IsDrive)
+            if (InArchive)
+            {
+                Add("Копировать как путь", () => FileActions.Try(() => Clipboard.SetText(string.Join(Environment.NewLine, Selected))));
+                if (Archive.TrySplit(Current, out var zip, out _))
+                    Add("Извлечь сюда", () => FileActions.Try(() => Archive.ExtractOut(zip, Selected.Select(p => Archive.TrySplit(p, out _, out var e) ? e : null).Where(e => e != null), Path.GetDirectoryName(zip))));
+                Add("Хеш SHA-256", () => ShowHash(first.Path_), one && !first.IsFolder);
+            }
+            else if (!first.IsDrive)
             {
                 Add("Вырезать", () => Clip(true));
                 Add("Копировать", () => Clip(false));
@@ -570,6 +641,8 @@ internal sealed class ExplorerWindow : AeroWindow
                 if (InFolder) Add("Сжать в ZIP-архив", () => { Compress(); Fill(); });
                 if (InFolder && one && first.Path_.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) Add("Извлечь всё", () => { Extract(); Fill(); });
                 Add("Создать ярлык на рабочем столе", () => FileActions.Shortcut(first.Path_, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)), one);
+                Add("Открыть в терминале", () => Shell.Run("conhost.exe", "cmd.exe /s /k \"cd /d \"" + (first.IsFolder ? first.Path_ : first.Where) + "\"\""), one);
+                Add("Хеш SHA-256", () => ShowHash(first.Path_), one && !first.IsFolder);
                 Add("Переименовать", Rename, one);
                 Add("Удалить", () => Delete(false));
                 menu.Items.Add(new Separator());
@@ -579,13 +652,33 @@ internal sealed class ExplorerWindow : AeroWindow
         else
         {
             Add("Обновить", () => Fill());
-            Add("Вставить", Paste, InFolder && Clipboard.ContainsFileDropList());
-            Add("Новая папка", NewFolder, InFolder);
-            Add("Новый текстовый документ", () => { FileActions.NewTextFile(Current); Fill(); }, InFolder);
-            Add("Открыть командную строку здесь", () => Shell.Run("conhost.exe", "cmd.exe /s /k \"cd /d \"" + Current + "\"\""), InFolder);
-            Add("Свойства папки", () => FileActions.Properties(Current), InFolder);
+            Add("Вставить", Paste, CanChange && Clipboard.ContainsFileDropList());
+            Add("Новая папка", NewFolder, CanChange);
+            Add("Новый текстовый документ", () => { FileActions.NewTextFile(Current); Fill(); }, CanChange);
+            Add("Открыть командную строку здесь", () => Shell.Run("conhost.exe", "cmd.exe /s /k \"cd /d \"" + Current + "\"\""), CanChange);
+            Add("Свойства папки", () => FileActions.Properties(Current), InFolder && !InArchive);
         }
     }
+
+    private void ShowHash(string path) => FileActions.Try(() =>
+    {
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        byte[] hash;
+        if (Archive.TrySplit(path, out var zip, out var inner))
+        {
+            using var archive = ZipFile.OpenRead(zip);
+            using var stream = (archive.GetEntry(inner) ?? throw new FileNotFoundException(inner)).Open();
+            hash = sha.ComputeHash(stream);
+        }
+        else
+        {
+            using var stream = File.OpenRead(path);
+            hash = sha.ComputeHash(stream);
+        }
+        var text = Convert.ToHexString(hash).ToLowerInvariant();
+        Clipboard.SetText(text);
+        MessageBox.Show(text + "\n\n(скопировано в буфер обмена)", "SHA-256: " + Path.GetFileName(path));
+    });
 
     private void Keys(object sender, KeyEventArgs e)
     {
@@ -619,7 +712,7 @@ internal sealed class ExplorerWindow : AeroWindow
 
     private void StartDrag(object sender, MouseEventArgs e)
     {
-        if (_press is not { } start || e.LeftButton != MouseButtonState.Pressed || Selected.Count == 0) return;
+        if (_press is not { } start || e.LeftButton != MouseButtonState.Pressed || Selected.Count == 0 || InArchive) return;
         var now = e.GetPosition(_list);
         if (Math.Abs(now.X - start.X) < 6 && Math.Abs(now.Y - start.Y) < 6) return;
         _press = null;
@@ -628,7 +721,7 @@ internal sealed class ExplorerWindow : AeroWindow
 
     private void DropFiles(DragEventArgs e, string folder)
     {
-        if (folder == null || folder == Computer || e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+        if (folder == null || folder == Computer || Archive.IsInside(folder) || e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
         e.Handled = true;
         FileActions.Drop(files, folder, e.KeyStates);
         Fill(true);

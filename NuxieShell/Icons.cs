@@ -71,6 +71,7 @@ internal static class Icons
     public static ImageSource Player => Midnight ? M("Player") : Get("wmploc.dll", 49);
     public static ImageSource Audio => Midnight ? M("Audio") : Get("wmploc.dll", 49);
     public static ImageSource Clock => Midnight ? M("Clock") : Get("mstsc.exe", 9);
+    public static ImageSource Favorites => Midnight ? M("Favorites") : Get("main.cpl", 7);
 
     // No Aero recycle bin or calculator survives in the system, so these two are drawn here -
     // unless the Midnight Aero set is on, which brought its own of both.
@@ -118,7 +119,7 @@ internal static class Icons
             ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" => Picture,
             ".mp3" or ".wav" or ".wma" or ".flac" => Get("wmploc.dll", 49),
             ".mp4" or ".avi" or ".mkv" or ".wmv" => Get("wmploc.dll", 47),
-            ".exe" or ".lnk" or ".url" => Native.FileIcon(path),
+            ".exe" or ".lnk" or ".url" when File.Exists(path) => Native.FileIcon(path),
             _ => Page
         };
     }

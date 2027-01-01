@@ -42,6 +42,7 @@ public sealed class Settings
     // A flatter, Windows-10-style look: no glass gradient on window title bars, and the
     // user's own round Start button instead of the Aero orb.
     public bool SimpleDesign { get; set; }
+    public List<string> Favorites { get; set; } = new();
 
     // Wallpaper and slides
     public string Wallpaper { get; set; } = "";

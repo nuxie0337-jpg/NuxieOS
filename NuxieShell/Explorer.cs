@@ -414,7 +414,7 @@ internal sealed class ExplorerWindow : AeroWindow
     private async void Search()
     {
         var query = _search.Text.Trim();
-        if (query.Length == 0 || !InFolder) { Fill(); return; }
+        if (query.Length == 0 || !InFolder || InArchive) { Fill(); return; }
         _searching?.Cancel();
         var cancel = _searching = new CancellationTokenSource();
         var root = Current;

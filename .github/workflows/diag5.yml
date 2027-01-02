@@ -60,8 +60,15 @@ jobs:
                 i.U.mi.dwFlags = MOVE | ABS;
                 Send(i);
             }
+            const uint RDOWN = 0x0008, RUP = 0x0010;
             public static void Down() { var i = new INPUT { type = 0 }; i.U.mi.dwFlags = LDOWN; Send(i); }
             public static void Up() { var i = new INPUT { type = 0 }; i.U.mi.dwFlags = LUP; Send(i); }
+            public static void RightClick(int x, int y)
+            {
+                MoveTo(x, y);
+                var d = new INPUT { type = 0 }; d.U.mi.dwFlags = RDOWN; Send(d);
+                var u = new INPUT { type = 0 }; u.U.mi.dwFlags = RUP; Send(u);
+            }
           }
           '@
           [W]::SetProcessDPIAware() | Out-Null
@@ -116,20 +123,23 @@ jobs:
           $tile = ElementByName $desktop 'Компьютер'
           if ($tile) {
             $c = Center $tile
-            DragSteps $c[0] $c[1] @(@(37,53))
+            DragSteps $c[0] $c[1] @(@(260,170))
             [SI]::Up()
             Start-Sleep -Milliseconds 500
             Shot 02-icon-dragged-off-grid-free-mode
           } else { Write-Host 'Could not find the Компьютер tile via UIA' }
 
           # 2) Open the desktop context menu and confirm the new checkbox item is there, unchecked.
-          [SI]::MoveTo(960, 700)
-          Start-Sleep -Milliseconds 150
-          [W]::mouse_event(0x0008, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(0x0010, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 600
+          # (960,700) would land on the diagnostic terminal window that covers the screen's
+          # centre, so pick a point below it that is still well clear of the desktop icons/dock.
+          [SI]::RightClick(700, 900)
+          Start-Sleep -Milliseconds 700
           Shot 03-desktop-context-menu
 
-          $check = ElementByName $desktop 'Выравнивать значки по сетке'
+          # A WPF ContextMenu opens in its own top-level popup, not as a descendant of the
+          # window that owns it, so search from the UIA root rather than under $desktop.
+          $uiaRoot = [System.Windows.Automation.AutomationElement]::RootElement
+          $check = ElementByName $uiaRoot 'Выравнивать значки по сетке'
           if ($check) {
             $cc = Center $check
             [SI]::MoveTo($cc[0], $cc[1])

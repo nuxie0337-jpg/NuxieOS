@@ -1,0 +1,185 @@
+name: Diag look/jelly/browser/desktop 0.8.4
+on:
+  push:
+    branches: ['claude/nuxie-0.8.4']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item NuxieShell/Package/* package/ -Recurse
+          Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {
+            $text = Get-Content $_.FullName -Raw -Encoding utf8
+            Set-Content $_.FullName $text -Encoding utf8BOM -NoNewline
+          }
+      - name: Install and exercise the new features
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+          # No -NoBrowser this time: the Supermium fix needs the real browser installed.
+          powershell -NoProfile -ExecutionPolicy Bypass -File package\Install.ps1 -Quiet
+          if ($LASTEXITCODE) { throw 'Install failed' }
+
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class W {
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+          }
+          '@
+          [W]::SetProcessDPIAware() | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD/shots/$name.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function FindWindowByTitlePart($part) {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $cond = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+            foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) {
+              if ($w.Current.Name -like "*$part*") { return $w }
+            }
+            return $null
+          }
+          function ElementByName($parent, $name) {
+            $cond = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+            return $parent.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+          }
+          function Center($el) {
+            $r = $el.Current.BoundingRectangle
+            return @([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+          }
+          function ClickName($parent, $name) {
+            $el = ElementByName $parent $name
+            if (-not $el) { return $false }
+            $c = Center $el
+            [W]::SetCursorPos($c[0], $c[1])
+            Start-Sleep -Milliseconds 200
+            [W]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [W]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+            return $true
+          }
+          function SetAccent($hex, $tint, $simple, $jiggle) {
+            $path = "$env:LOCALAPPDATA\NuxieShell\settings.json"
+            $j = Get-Content $path -Raw | ConvertFrom-Json
+            $j.Accent = $hex; $j.Tint = $tint; $j.SimpleDesign = $simple; $j.WindowJiggle = $jiggle
+            $j | ConvertTo-Json -Depth 10 | Set-Content $path
+            Start-Sleep -Milliseconds 1500 # the shell polls settings.json about twice a second
+          }
+
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0
+          Stop-Process -Name explorer -Force
+          Start-Sleep 3
+          Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--shell'
+          Start-Sleep 12
+          Shot 01-default-desktop-and-taskbar
+
+          # 1) Recolor: a saturated accent at high tint should read as the panel's own colour,
+          # not a faint wash over dark glass - in both normal and simplified (no-gradient) mode.
+          SetAccent '#C0392B' 170 $false $false
+          Shot 02-recolor-normal-mode
+          SetAccent '#C0392B' 170 $true $false
+          Shot 03-recolor-simple-mode-no-gradient
+
+          # 2) Flat caption buttons in simple mode, and the jelly squash-and-stretch on a real
+          # window drag (SetUpJiggle only runs at construction, so open a fresh window for it).
+          SetAccent '#2E86C1' 140 $false $true
+          Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--app', 'settings'
+          Start-Sleep 5
+          Shot 04-settings-window-opened
+          $win = FindWindowByTitlePart 'Персонализация'
+          if ($win) {
+            $r = $win.Current.BoundingRectangle
+            $tx = [int]($r.Left + $r.Width / 2)
+            $ty = [int]($r.Top + 14)
+            [W]::SetCursorPos($tx, $ty)
+            Start-Sleep -Milliseconds 200
+            [W]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero) # left button down on the caption
+            for ($i = 0; $i -lt 6; $i++) {
+              $tx += ($i % 2 -eq 0) ? 70 : -70
+              [W]::SetCursorPos($tx, $ty)
+              Start-Sleep -Milliseconds 90
+            }
+            Shot 05-window-drag-jelly-mid-swing
+            [W]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero) # left button up
+            Start-Sleep -Milliseconds 500
+            Shot 06-window-settled-after-drag
+
+            # 3) Invisible folder button, from the Оформление tab.
+            ClickName $win 'Оформление' | Out-Null
+            Start-Sleep -Milliseconds 500
+            if (ClickName $win 'Создать невидимую папку') {
+              Start-Sleep -Milliseconds 500
+              Shot 07-settings-invisible-folder-created
+            } else { Write-Host 'Could not find the invisible-folder button via UIA' }
+          } else { Write-Host 'Settings window not found via UIA' }
+
+          # 4) Desktop: the new folder should render blank, and icons should drag freely.
+          $desktop = FindWindowByTitlePart 'Nuxie Desktop'
+          if ($desktop) {
+            $desktop.SetFocus()
+            Start-Sleep -Milliseconds 500
+            Shot 08-desktop-with-invisible-folder
+
+            $tile = ElementByName $desktop 'Компьютер'
+            if ($tile) {
+              $c = Center $tile
+              [W]::SetCursorPos($c[0], $c[1])
+              Start-Sleep -Milliseconds 200
+              [W]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+              for ($i = 1; $i -le 4; $i++) {
+                [W]::SetCursorPos($c[0] + $i * 40, $c[1] + $i * 30)
+                Start-Sleep -Milliseconds 80
+              }
+              Shot 09-desktop-icon-mid-drag
+              [W]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 500
+              Shot 10-desktop-icon-dropped
+
+              # Refresh the desktop (F5) and confirm the icon stayed where it was dropped,
+              # instead of snapping back into the auto-flow grid.
+              [System.Windows.Forms.SendKeys]::SendWait('{F5}')
+              Start-Sleep -Milliseconds 800
+              Shot 11-desktop-icon-position-kept-after-refresh
+            } else { Write-Host 'Could not find the Компьютер tile via UIA' }
+          } else { Write-Host 'Desktop window not found via UIA' }
+
+          # 5) Supermium: confirm it still launches and survives a few seconds with the new flags.
+          Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--app', 'browser'
+          Start-Sleep 8
+          $browser = Get-Process chrome -ErrorAction SilentlyContinue
+          if ($browser) { Write-Host "Supermium running, $($browser.Count) process(es)" } else { Write-Host 'Supermium did not start or exited immediately' }
+          Shot 12-supermium-browser
+
+          $log = "$env:LOCALAPPDATA\NuxieShell\log.txt"
+          if (Test-Path $log) { Copy-Item $log shots/shell-log.txt }
+      - name: Save screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          New-Item -ItemType Directory -Force screenshots/0.8.4 | Out-Null
+          Copy-Item shots/* screenshots/0.8.4/ -Force
+          git add -f screenshots/0.8.4
+          git commit -m "Diag 0.8.4 test results [run $env:GITHUB_RUN_NUMBER]"
+          git pull --rebase
+          git push

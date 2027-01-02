@@ -66,6 +66,17 @@ internal static class Skin
         return new SolidColorBrush(Color.FromRgb(Mix(bg.R, accent.R), Mix(bg.G, accent.G), Mix(bg.B, accent.B)));
     }
 
+    // A lighter tint of the chassis colour, for panels nested inside it (sidebar gadget cards)
+    // so they read as raised surfaces tied to the chosen accent, instead of the fixed dark tile
+    // the old glass art drew regardless of colour - which is what made them look like flat dark
+    // patches once the chassis itself actually took on the accent colour.
+    public static Brush CardFill(Color accent, double tint)
+    {
+        var bg = ((SolidColorBrush)Recolor(accent, tint)).Color;
+        byte Lighten(byte c) => (byte)Math.Min(255, c + 22);
+        return new SolidColorBrush(Color.FromRgb(Lighten(bg.R), Lighten(bg.G), Lighten(bg.B)));
+    }
+
     public static Image Picture(ImageSource source, double size)
     {
         var image = new Image { Source = source, Width = size, Height = size };

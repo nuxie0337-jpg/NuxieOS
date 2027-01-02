@@ -164,6 +164,8 @@ internal sealed class SidebarWindow : ShellWindow
         _fill.Background = Skin.Recolor(s.AccentColor(), s.Tint);
         _glass.Opacity = .4;
         _glass.Visibility = s.SimpleDesign ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var card in _cards) card.Background = Skin.CardFill(s.AccentColor(), s.Tint);
+        foreach (var g in _cardGlass) { g.Opacity = .3; g.Visibility = s.SimpleDesign ? Visibility.Collapsed : Visibility.Visible; }
         _move.Visibility = _height.Visibility = s.SidebarFloating ? Visibility.Visible : Visibility.Collapsed;
         // The width grip sits on the edge that faces the desktop.
         _width.HorizontalAlignment = s.SidebarFloating || s.SidebarLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -174,14 +176,30 @@ internal sealed class SidebarWindow : ShellWindow
     private static UIElement Track(Image bar) =>
         new Frame9("inset", 6) { Height = 14, Margin = new Thickness(0, 3, 0, 8), Child = new Border { Padding = new Thickness(2), Child = bar } };
 
-    private static UIElement Gadget(string title, params UIElement[] parts)
+    // Each gadget's own card background and decorative highlight, kept so Apply() can recolour
+    // them - they used to be a single Frame9 whose dark, fixed-colour art read as a flat dark
+    // patch once the chassis around it actually took on the accent colour.
+    private readonly List<Border> _cards = new();
+    private readonly List<Frame9> _cardGlass = new();
+
+    private UIElement Gadget(string title, params UIElement[] parts)
     {
         var stack = new StackPanel { Margin = new Thickness(10, 6, 10, 10) };
         var head = Skin.Label(title, 10, Skin.Dim);
         head.Margin = new Thickness(0, 0, 0, 6);
         stack.Children.Add(head);
         foreach (var part in parts) stack.Children.Add(part);
-        return new Frame9("panel", 16) { Child = stack, Margin = new Thickness(0, 0, 0, 8), Opacity = .94 };
+
+        var fill = new Border { CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
+        var glass = new Frame9("panel", 16) { IsHitTestVisible = false };
+        _cards.Add(fill);
+        _cardGlass.Add(glass);
+
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        grid.Children.Add(fill);
+        grid.Children.Add(glass);
+        grid.Children.Add(stack);
+        return grid;
     }
 
     private void Update()

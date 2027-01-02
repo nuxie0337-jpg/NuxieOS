@@ -76,13 +76,14 @@ internal sealed class SidebarWindow : ShellWindow
         _gadgets["system"] = Gadget("Система", meters);
 
         var root = new Grid();
-        _glass = new Frame9("sidebar", 4)
-        {
-            // Scrolls with the wheel when the gadgets are taller than the screen.
-            Child = new ScrollViewer { Content = _panel, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden }
-        };
+        // The glass highlight is purely decorative (collapsed in simple mode) - the gadgets
+        // themselves are a sibling, not its Child, so hiding the highlight doesn't take the
+        // whole sidebar's content down with it.
+        _glass = new Frame9("sidebar", 4) { IsHitTestVisible = false };
+        var scroll = new ScrollViewer { Content = _panel, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
         root.Children.Add(_fill);
         root.Children.Add(_glass);
+        root.Children.Add(scroll);
 
         // In window mode the sidebar is moved by its top strip and sized by its edges.
         _move = Grip.Create(Cursors.SizeAll, () =>

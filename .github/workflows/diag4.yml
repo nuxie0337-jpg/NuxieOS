@@ -78,9 +78,15 @@ jobs:
             return $true
           }
           function SetAccent($hex, $tint, $simple, $jiggle) {
+            # settings.json does not exist until something actually saves it, so the very first
+            # call here has no file to read yet - start from an empty object in that case.
             $path = "$env:LOCALAPPDATA\NuxieShell\settings.json"
-            $j = Get-Content $path -Raw | ConvertFrom-Json
-            $j.Accent = $hex; $j.Tint = $tint; $j.SimpleDesign = $simple; $j.WindowJiggle = $jiggle
+            $j = if (Test-Path $path) { Get-Content $path -Raw | ConvertFrom-Json } else { [PSCustomObject]@{} }
+            $j | Add-Member -NotePropertyName Accent -NotePropertyValue $hex -Force
+            $j | Add-Member -NotePropertyName Tint -NotePropertyValue $tint -Force
+            $j | Add-Member -NotePropertyName SimpleDesign -NotePropertyValue $simple -Force
+            $j | Add-Member -NotePropertyName WindowJiggle -NotePropertyValue $jiggle -Force
+            New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
             $j | ConvertTo-Json -Depth 10 | Set-Content $path
             Start-Sleep -Milliseconds 1500 # the shell polls settings.json about twice a second
           }

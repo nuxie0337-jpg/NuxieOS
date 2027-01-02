@@ -54,6 +54,10 @@ public sealed class Settings
     // Explorer, not in stock Windows Explorer.
     public List<string> InvisibleFolders { get; set; } = new();
 
+    // Whether a dragged icon snaps onto a fixed grid (classic "align to grid") instead of
+    // landing wherever it was dropped. Toggled from the desktop's right-click menu.
+    public bool SnapIcons { get; set; }
+
     // Wallpaper and slides
     public string Wallpaper { get; set; } = "";
     public string WallpaperFit { get; set; } = "UniformToFill";

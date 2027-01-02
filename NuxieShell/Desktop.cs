@@ -142,6 +142,22 @@ internal sealed class DesktopWindow : ShellWindow
     // next-column-when-full order the old WrapPanel laid icons out in.
     private int _nextSlot;
 
+    private Point SnapToGrid(Point p, double tileW, double tileH)
+    {
+        var col = Math.Max(0, Math.Round((p.X - _insetLeft) / tileW));
+        var row = Math.Max(0, Math.Round((p.Y - _insetTop) / tileH));
+        return new Point(_insetLeft + col * tileW, _insetTop + row * tileH);
+    }
+
+    private void ToggleSnapIcons(bool on)
+    {
+        if (!on) { _shell.Change(s => s.SnapIcons = false); return; }
+        // Align to grid: also tidies whatever is already on the desktop, the same way classic
+        // Windows' "Align icons to grid" did, not just icons dragged from now on.
+        var snapped = Tiles.ToDictionary(t => t.Key, t => SnapToGrid(new Point(Canvas.GetLeft(t), Canvas.GetTop(t)), t.Width, t.Height));
+        _shell.Change(s => { s.SnapIcons = true; foreach (var (k, v) in snapped) s.IconPositions[k] = new[] { v.X, v.Y }; });
+    }
+
     private Point AutoSlot(double tileWidth, double tileHeight)
     {
         // The very first Refresh() runs from the constructor, before Shell.Layout() has ever sized
@@ -210,10 +226,14 @@ internal sealed class DesktopWindow : ShellWindow
             }
             var dx = now.X - start.X;
             var dy = now.Y - start.Y;
+            var snap = _shell.Settings.SnapIcons;
             foreach (var (t, origin) in _dragStarts)
             {
-                Canvas.SetLeft(t, Math.Clamp(origin.X + dx, 0, Math.Max(0, _root.ActualWidth - t.Width)));
-                Canvas.SetTop(t, Math.Clamp(origin.Y + dy, 0, Math.Max(0, _root.ActualHeight - t.Height)));
+                var x = Math.Clamp(origin.X + dx, 0, Math.Max(0, _root.ActualWidth - t.Width));
+                var y = Math.Clamp(origin.Y + dy, 0, Math.Max(0, _root.ActualHeight - t.Height));
+                if (snap) { var p = SnapToGrid(new Point(x, y), t.Width, t.Height); (x, y) = (p.X, p.Y); }
+                Canvas.SetLeft(t, x);
+                Canvas.SetTop(t, y);
             }
         };
         tile.MouseLeftButtonUp += (_, e) =>
@@ -361,6 +381,9 @@ internal sealed class DesktopWindow : ShellWindow
         menu.Items.Add(Item("Вставить", () => FileActions.Paste(Desktop), Clipboard.ContainsFileDropList()));
         menu.Items.Add(Item("Обновить", Refresh));
         menu.Items.Add(Item("Открыть папку рабочего стола", () => Apps.Start("explorer", Desktop)));
+        var snap = new MenuItem { Header = "Выравнивать значки по сетке", IsCheckable = true, IsChecked = _shell.Settings.SnapIcons };
+        snap.Click += (_, _) => ToggleSnapIcons(snap.IsChecked == true);
+        menu.Items.Add(snap);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Следующий слайд", () => _shell.Slides.Step(1)));
         menu.Items.Add(Item("Боковая панель", _shell.ToggleSidebar));

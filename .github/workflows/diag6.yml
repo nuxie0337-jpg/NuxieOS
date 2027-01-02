@@ -1,0 +1,74 @@
+name: Diag sidebar gadget recolor 0.8.4
+on:
+  push:
+    branches: ['claude/nuxie-0.8.4']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          dotnet publish NuxieShell/NuxieShell.csproj -c Release -r win-x64 --self-contained true -o package/app 2>&1 | Tee-Object shots/build.log
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item NuxieShell/Package/* package/ -Recurse
+          Get-ChildItem package -File | Where-Object Extension -in '.ps1','.txt' | ForEach-Object {
+            $text = Get-Content $_.FullName -Raw -Encoding utf8
+            Set-Content $_.FullName $text -Encoding utf8BOM -NoNewline
+          }
+      - name: Install and check the sidebar recolor
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+          powershell -NoProfile -ExecutionPolicy Bypass -File package\Install.ps1 -Quiet -NoBrowser
+          if ($LASTEXITCODE) { throw 'Install failed' }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD/shots/$name.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function SetAccent($hex, $tint, $simple) {
+            $path = "$env:LOCALAPPDATA\NuxieShell\settings.json"
+            $j = if (Test-Path $path) { Get-Content $path -Raw | ConvertFrom-Json } else { [PSCustomObject]@{} }
+            $j | Add-Member -NotePropertyName Accent -NotePropertyValue $hex -Force
+            $j | Add-Member -NotePropertyName Tint -NotePropertyValue $tint -Force
+            $j | Add-Member -NotePropertyName SimpleDesign -NotePropertyValue $simple -Force
+            New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
+            $j | ConvertTo-Json -Depth 10 | Set-Content $path
+            Start-Sleep -Milliseconds 1500
+          }
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0
+          Stop-Process -Name explorer -Force
+          Start-Sleep 3
+          Start-Process "$env:ProgramFiles\NuxieShell\NuxieShell.exe" -ArgumentList '--shell'
+          Start-Sleep 12
+          Shot 01-default-sidebar
+          SetAccent '#C0392B' 170 $false
+          Shot 02-sidebar-red-normal-mode
+          SetAccent '#C0392B' 170 $true
+          Shot 03-sidebar-red-simple-mode
+      - name: Save screenshots
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          New-Item -ItemType Directory -Force screenshots/0.8.4-sidebar | Out-Null
+          Copy-Item shots/* screenshots/0.8.4-sidebar/ -Force
+          git add -f screenshots/0.8.4-sidebar
+          git commit -m "Diag sidebar recolor results [run $env:GITHUB_RUN_NUMBER]"
+          git pull --rebase
+          git push

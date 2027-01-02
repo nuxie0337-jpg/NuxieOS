@@ -44,6 +44,16 @@ public sealed class Settings
     public bool SimpleDesign { get; set; }
     public List<string> Favorites { get; set; } = new();
 
+    // Free desktop icon layout: a saved {x, y} per icon (keyed the same way Desktop.cs keys a
+    // tile - its file path, or "nuxie:Name" for Nuxie's own icons), so icons stay wherever the
+    // user last dragged them instead of snapping back into an auto-flow grid.
+    public Dictionary<string, double[]> IconPositions { get; set; } = new();
+
+    // Desktop folders the user asked to make invisible (blank name, blank icon) from the
+    // Personalize app. Nuxie-side only: this hides a folder in NuxieOS's own desktop and
+    // Explorer, not in stock Windows Explorer.
+    public List<string> InvisibleFolders { get; set; } = new();
+
     // Wallpaper and slides
     public string Wallpaper { get; set; } = "";
     public string WallpaperFit { get; set; } = "UniformToFill";

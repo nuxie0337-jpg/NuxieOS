@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -134,6 +135,16 @@ internal sealed class SettingsWindow : AeroWindow
             _s.IconTheme, (s, v) => s.IconTheme = v);
         Check(look, "Упрощённый вид (как в Windows 10): без эффекта стекла на окнах, свой значок «Пуск»",
             _s.SimpleDesign, (s, v) => s.SimpleDesign = v);
+        Head(look, "Невидимые папки рабочего стола");
+        look.Children.Add(new TextBlock
+        {
+            Text = "Создаёт папку на рабочем столе без имени и без значка. Остальное содержимое рабочего стола не меняется.",
+            TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 4)
+        });
+        var invisibleList = new StackPanel();
+        look.Children.Add(Ui.Button("Создать невидимую папку", CreateInvisibleFolder));
+        look.Children.Add(invisibleList);
+        RebuildInvisibleList(invisibleList);
 
         var wall = Page("Обои и слайды");
         Head(wall, "Обои");
@@ -255,5 +266,36 @@ internal sealed class SettingsWindow : AeroWindow
             }
         }
         Fill();
+    }
+
+    // The desktop draws a folder whose path is in InvisibleFolders with a blank name and a
+    // blank icon (see Desktop.cs); nothing here touches the folder's real name on disk, so
+    // there's no risk from blank or exotic Unicode filenames.
+    private static string DesktopDir => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+
+    private void CreateInvisibleFolder()
+    {
+        var name = "Новая папка";
+        var path = Path.Combine(DesktopDir, name);
+        for (var i = 2; Directory.Exists(path) || File.Exists(path); i++) path = Path.Combine(DesktopDir, name + " (" + i + ")");
+        try { Directory.CreateDirectory(path); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Nuxie OS"); return; }
+        Set(s => s.InvisibleFolders.Add(path));
+        RebuildInvisibleList(_invisibleList);
+    }
+
+    private StackPanel _invisibleList;
+
+    private void RebuildInvisibleList(StackPanel list)
+    {
+        _invisibleList = list;
+        list.Children.Clear();
+        foreach (var path in _s.InvisibleFolders.Where(Directory.Exists).ToList())
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+            row.Children.Add(new TextBlock { Text = path, Width = 340, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(Ui.Button("Показать", () => { Set(s => s.InvisibleFolders.Remove(path)); RebuildInvisibleList(list); }));
+            list.Children.Add(row);
+        }
     }
 }

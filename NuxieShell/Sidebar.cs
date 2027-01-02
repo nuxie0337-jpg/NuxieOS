@@ -21,7 +21,10 @@ internal sealed class SidebarWindow : ShellWindow
     private readonly Image _cpuBar = Bar(), _ramBar = Bar();
     private readonly StackPanel _panel = new() { Margin = new Thickness(10) };
     private readonly Dictionary<string, UIElement> _gadgets = new();
-    private readonly Border _tint = new() { IsHitTestVisible = false };
+    // See Windows.cs: the panel's own fill now blends to the accent colour; the glass
+    // texture rides on top as a faint highlight, hidden in the flat "simple" look.
+    private readonly Border _fill = new() { IsHitTestVisible = false };
+    private Frame9 _glass;
     private readonly System.Windows.Controls.Primitives.Thumb _move, _width, _height;
     private readonly GlassButton _pause;
     private readonly TextBlock _pauseMark = Skin.Label("❚❚", 10);
@@ -73,13 +76,13 @@ internal sealed class SidebarWindow : ShellWindow
         _gadgets["system"] = Gadget("Система", meters);
 
         var root = new Grid();
-        var frame = new Frame9("sidebar", 4)
+        _glass = new Frame9("sidebar", 4)
         {
             // Scrolls with the wheel when the gadgets are taller than the screen.
             Child = new ScrollViewer { Content = _panel, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden }
         };
-        root.Children.Add(frame);
-        root.Children.Add(_tint);
+        root.Children.Add(_fill);
+        root.Children.Add(_glass);
 
         // In window mode the sidebar is moved by its top strip and sized by its edges.
         _move = Grip.Create(Cursors.SizeAll, () =>
@@ -158,8 +161,9 @@ internal sealed class SidebarWindow : ShellWindow
         _panel.Children.Clear();
         foreach (var name in s.ShownGadgets()) _panel.Children.Add(_gadgets[name]);
         Opacity = Math.Clamp(s.SidebarOpacity, .3, 1);
-        var c = s.AccentColor();
-        _tint.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(s.Tint, 0, 180), c.R, c.G, c.B));
+        _fill.Background = Skin.Recolor(s.AccentColor(), s.Tint);
+        _glass.Opacity = .4;
+        _glass.Visibility = s.SimpleDesign ? Visibility.Collapsed : Visibility.Visible;
         _move.Visibility = _height.Visibility = s.SidebarFloating ? Visibility.Visible : Visibility.Collapsed;
         // The width grip sits on the edge that faces the desktop.
         _width.HorizontalAlignment = s.SidebarFloating || s.SidebarLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;

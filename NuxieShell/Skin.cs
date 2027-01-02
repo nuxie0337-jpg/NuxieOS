@@ -54,6 +54,18 @@ internal static class Skin
     // that one has no separate hover/pressed art, so it just stays itself either way.
     public static BitmapSource Orb(string state) => Settings.Load().SimpleDesign ? Bitmap("orb_simple") : Bitmap("orb_" + state);
 
+    // Blends a panel's own fill straight toward the accent colour, instead of washing a
+    // translucent layer of it over a fixed dark glass texture (which always read as a faint,
+    // muddy tint no matter how saturated the chosen colour was). tint is the 0-180 slider value;
+    // at its top the panel becomes the accent colour outright.
+    public static Brush Recolor(Color accent, double tint)
+    {
+        var strength = Math.Clamp(tint, 0, 180) / 180.0;
+        var bg = Color.FromRgb(10, 12, 24);
+        byte Mix(byte b, byte a) => (byte)Math.Round(b + (a - b) * strength);
+        return new SolidColorBrush(Color.FromRgb(Mix(bg.R, accent.R), Mix(bg.G, accent.G), Mix(bg.B, accent.B)));
+    }
+
     public static Image Picture(ImageSource source, double size)
     {
         var image = new Image { Source = source, Width = size, Height = size };

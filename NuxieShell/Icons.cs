@@ -110,6 +110,20 @@ internal static class Icons
         return bitmap;
     }
 
+    // A fully see-through placeholder, for a desktop folder the user asked Personalize to make
+    // invisible - paired with a blank label, it leaves nothing visible to click on by accident.
+    private static ImageSource _blank;
+    public static ImageSource Blank
+    {
+        get
+        {
+            if (_blank != null) return _blank;
+            var bitmap = new WriteableBitmap(1, 1, 96, 96, PixelFormats.Pbgra32, null);
+            bitmap.Freeze();
+            return _blank = bitmap;
+        }
+    }
+
     public static ImageSource ForPath(string path)
     {
         if (Directory.Exists(path)) return Folder;

@@ -95,16 +95,19 @@ internal class AeroWindow : Window
         _frame.Background = glass;
     }
 
-    // A playful wobble while dragging, like a window on a spring. Cosmetic only, and only
-    // ever on Nuxie's own windows — there is no safe way to reach into someone else's.
+    // A playful wobble while dragging, like a window on a spring - rotation plus a squash-and-
+    // stretch along the way it's moving, for a genuinely jelly-like look rather than a plain
+    // tilt. Cosmetic only, and only ever on Nuxie's own windows - there is no safe way to reach
+    // into someone else's (that would need hooking their process or replacing DWM outright).
     private readonly RotateTransform _wobble = new();
+    private readonly ScaleTransform _squash = new(1, 1);
     private double _lastLeft;
     private readonly DispatcherTimer _settle = new() { Interval = TimeSpan.FromMilliseconds(90) };
 
     private void SetUpJiggle()
     {
         _frame.RenderTransformOrigin = new Point(.5, 0);
-        _frame.RenderTransform = _wobble;
+        _frame.RenderTransform = new TransformGroup { Children = { _squash, _wobble } };
         _settle.Tick += (_, _) => { _settle.Stop(); Spring(0); };
         LocationChanged += (_, _) =>
         {
@@ -118,20 +121,31 @@ internal class AeroWindow : Window
         SourceInitialized += (_, _) => _lastLeft = Left;
     }
 
-    private void Spring(double angle) =>
-        _wobble.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(angle, TimeSpan.FromMilliseconds(angle == 0 ? 260 : 90))
-        { EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = .6, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
+    private void Spring(double angle)
+    {
+        var ms = angle == 0 ? 260 : 90;
+        var ease = new System.Windows.Media.Animation.BackEase { Amplitude = .6, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        _wobble.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(angle, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
+        var pull = Math.Clamp(Math.Abs(angle) / 14.0, 0, 1); // how hard this swing is, 0..1
+        _squash.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1 + pull * .12, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
+        _squash.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(1 - pull * .08, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease });
+    }
 
     protected void SetTitle(string title) => Title = _title.Text = title;
 
     private static UIElement CaptionButton(string mark, Color color, Action click)
     {
+        // Flat in the simple, Windows-10-style look - no gradient there, to match the rest
+        // of the flattened chrome; the usual glossy two-stop gradient otherwise.
+        Brush fill = Settings.Load().SimpleDesign
+            ? new SolidColorBrush(Color.FromArgb(200, color.R, color.G, color.B))
+            : new LinearGradientBrush(Color.FromArgb(210, color.R, color.G, color.B), Color.FromArgb(120, color.R, color.G, color.B), 90);
         var button = new Border
         {
             Width = mark == "✕" ? 44 : 28, Height = 20, Margin = new Thickness(0, 0, mark == "✕" ? 6 : 1, 6),
             CornerRadius = new CornerRadius(0, 0, 4, 4), BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromArgb(150, 220, 235, 255)),
-            Background = new LinearGradientBrush(Color.FromArgb(210, color.R, color.G, color.B), Color.FromArgb(120, color.R, color.G, color.B), 90),
+            Background = fill,
             Child = new TextBlock { Text = mark, Foreground = Brushes.White, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         WindowChrome.SetIsHitTestVisibleInChrome(button, true);

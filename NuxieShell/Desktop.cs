@@ -27,7 +27,11 @@ internal sealed class DesktopWindow : ShellWindow
         public string Key => FilePath ?? "nuxie:" + Name_;
     }
 
-    private readonly WrapPanel _icons = new() { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    // A Canvas, not a WrapPanel: icons keep whatever position the user dragged them to instead
+    // of snapping back into an auto-flow grid. New icons with no saved position still get
+    // auto-placed into the next free grid slot, the same top-down-then-next-column order the
+    // old WrapPanel used, so a fresh desktop still looks tidy.
+    private readonly Canvas _icons = new();
     private readonly Image _back = new(), _front = new();
     private readonly Border _dim = new();
     private readonly Canvas _overlay = new() { IsHitTestVisible = false };
@@ -45,8 +49,14 @@ internal sealed class DesktopWindow : ShellWindow
     private Point? _press;
     private FileSystemWatcher[] _watchers;
     private readonly DispatcherTimer _later = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private double _insetLeft = 10, _insetTop = 10, _insetRight, _insetBottom;
+    private bool _draggingIcon;
+    private Dictionary<Tile, Point> _dragStarts = new();
 
-    public void Inset(double left, double right, double bottom) => _icons.Margin = new Thickness(left + 10, 10, right, bottom + 10);
+    public void Inset(double left, double right, double bottom)
+    {
+        _insetLeft = left + 10; _insetTop = 10; _insetRight = right; _insetBottom = bottom + 10;
+    }
 
     public DesktopWindow(Shell shell) : base(false)
     {
@@ -103,6 +113,7 @@ internal sealed class DesktopWindow : ShellWindow
         var selected = Tiles.Where(t => t.Selected).Select(t => t.Key).ToHashSet();
         _icons.Children.Clear();
         _anchor = null;
+        _nextSlot = 0;
         Add("Компьютер", Icons.Computer, () => Apps.Start("explorer"), null);
         Add("Корзина", Icons.RecycleBin, () => Apps.Start("bin"), null);
         foreach (var app in Apps.All.Where(x => x.Id is not ("explorer" or "system" or "settings")))
@@ -114,9 +125,10 @@ internal sealed class DesktopWindow : ShellWindow
                 if ((File.GetAttributes(path) & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
                 // A shortcut to a replaced program is already covered by the Nuxie icon above.
                 if (Apps.Hidden(Path.GetFileNameWithoutExtension(path), path)) continue;
-                var name = Path.GetExtension(path).ToLowerInvariant() is ".lnk" or ".url" ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
+                var invisible = _shell.Settings.InvisibleFolders.Contains(path);
+                var name = invisible ? "" : Path.GetExtension(path).ToLowerInvariant() is ".lnk" or ".url" ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
                 var target = path;
-                Add(name, Icons.ForPath(path), () => Apps.Open(target), path);
+                Add(name, invisible ? Icons.Blank : Icons.ForPath(path), () => Apps.Open(target), path);
             }
         }
         catch (Exception ex) { Program.Log(ex.Message); }
@@ -125,6 +137,23 @@ internal sealed class DesktopWindow : ShellWindow
 
     private IEnumerable<Tile> Tiles => _icons.Children.OfType<Tile>();
     private List<string> SelectedFiles => Tiles.Where(t => t.Selected && t.FilePath != null).Select(t => t.FilePath).ToList();
+
+    // Where a freshly-added icon with no saved position goes: the same top-down,
+    // next-column-when-full order the old WrapPanel laid icons out in.
+    private int _nextSlot;
+
+    private Point AutoSlot(double tileWidth, double tileHeight)
+    {
+        // The very first Refresh() runs from the constructor, before Shell.Layout() has ever sized
+        // this window or called Inset() - ActualHeight is still 0 at that point. Falling back to the
+        // screen height keeps that first pass sane instead of cramming every icon into one row.
+        var height = _root.ActualHeight > 0 ? _root.ActualHeight : SystemParameters.PrimaryScreenHeight;
+        var rows = Math.Max(1, (int)((height - _insetTop - _insetBottom) / tileHeight));
+        var col = _nextSlot / rows;
+        var row = _nextSlot % rows;
+        _nextSlot++;
+        return new Point(_insetLeft + col * tileWidth, _insetTop + row * tileHeight);
+    }
 
     private void Add(string name, ImageSource icon, Action open, string path)
     {
@@ -140,8 +169,11 @@ internal sealed class DesktopWindow : ShellWindow
         var tile = new Tile
         {
             Name_ = name, FilePath = path, Open = open, Width = size + 56, Height = size + 48,
-            Padding = new Thickness(4, 6, 4, 2), Child = stack, Background = Brushes.Transparent, CornerRadius = new CornerRadius(5), ToolTip = name
+            Padding = new Thickness(4, 6, 4, 2), Child = stack, Background = Brushes.Transparent, CornerRadius = new CornerRadius(5), ToolTip = name.Length > 0 ? name : null
         };
+        var saved = _shell.Settings.IconPositions.TryGetValue(tile.Key, out var p) && p.Length == 2 ? new Point(p[0], p[1]) : AutoSlot(tile.Width, tile.Height);
+        Canvas.SetLeft(tile, saved.X);
+        Canvas.SetTop(tile, saved.Y);
         tile.MouseEnter += (_, _) => tile.Paint();
         tile.MouseLeave += (_, _) => tile.Paint();
         tile.MouseLeftButtonDown += (_, e) =>
@@ -161,21 +193,38 @@ internal sealed class DesktopWindow : ShellWindow
             }
             else if (!tile.Selected) Select(tile);
             _anchor = tile;
-            _press = e.GetPosition(this);
+            _press = e.GetPosition(_root);
         };
-        // Dragging selected files starts an ordinary file drag, which any program accepts.
+        // A free-form drag of the icon(s) themselves, not a file drag: lets icons go anywhere
+        // on the desktop instead of snapping back into the auto-flow grid.
         tile.MouseMove += (_, e) =>
         {
             if (_press is not { } start || e.LeftButton != MouseButtonState.Pressed || !tile.Selected) return;
-            var now = e.GetPosition(this);
-            if (Math.Abs(now.X - start.X) < 6 && Math.Abs(now.Y - start.Y) < 6) return;
-            _press = null;
-            var files = SelectedFiles;
-            if (files.Count > 0) DragDrop.DoDragDrop(tile, new DataObject(DataFormats.FileDrop, files.ToArray()), DragDropEffects.Copy | DragDropEffects.Move);
+            var now = e.GetPosition(_root);
+            if (!_draggingIcon)
+            {
+                if (Math.Abs(now.X - start.X) < 6 && Math.Abs(now.Y - start.Y) < 6) return;
+                _draggingIcon = true;
+                _dragStarts = Tiles.Where(t => t.Selected).ToDictionary(t => t, t => new Point(Canvas.GetLeft(t), Canvas.GetTop(t)));
+                tile.CaptureMouse();
+            }
+            var dx = now.X - start.X;
+            var dy = now.Y - start.Y;
+            foreach (var (t, origin) in _dragStarts)
+            {
+                Canvas.SetLeft(t, Math.Clamp(origin.X + dx, 0, Math.Max(0, _root.ActualWidth - t.Width)));
+                Canvas.SetTop(t, Math.Clamp(origin.Y + dy, 0, Math.Max(0, _root.ActualHeight - t.Height)));
+            }
         };
         tile.MouseLeftButtonUp += (_, e) =>
         {
-            if (_press != null && Keyboard.Modifiers == ModifierKeys.None) Select(tile);
+            if (_draggingIcon)
+            {
+                tile.ReleaseMouseCapture();
+                Settings.Change(s => { foreach (var t in _dragStarts.Keys) s.IconPositions[t.Key] = new[] { Canvas.GetLeft(t), Canvas.GetTop(t) }; });
+                _draggingIcon = false;
+            }
+            else if (_press != null && Keyboard.Modifiers == ModifierKeys.None) Select(tile);
             _press = null;
             e.Handled = true;
         };

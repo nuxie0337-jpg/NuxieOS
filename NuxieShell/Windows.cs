@@ -51,14 +51,21 @@ internal sealed class TaskbarWindow : ShellWindow
     public void Scale(double s) => _content.LayoutTransform = new ScaleTransform(s, s);
 
     private readonly Shell _shell;
-    private readonly Border _tint = new() { IsHitTestVisible = false };
+    // The glass texture used to sit under a translucent accent-colour wash, which over its dark
+    // art looked muddy and barely changed with the chosen colour. Now the panel's own fill is
+    // blended straight to the accent colour, and the glass texture rides on top only as a faint
+    // highlight (hidden entirely in the flat, Windows-10-style "simple" look).
+    private readonly Border _fill = new() { IsHitTestVisible = false };
+    private readonly Frame9 _glass = new("taskbar", 1);
     private NetworkTray _network;
     private BatteryTray _battery;
 
     public void Apply()
     {
-        var c = _shell.Settings.AccentColor();
-        _tint.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(_shell.Settings.Tint, 0, 180), c.R, c.G, c.B));
+        var s = _shell.Settings;
+        _fill.Background = Skin.Recolor(s.AccentColor(), s.Tint);
+        _glass.Opacity = .4;
+        _glass.Visibility = s.SimpleDesign ? Visibility.Collapsed : Visibility.Visible;
         _battery.Button.Visibility = _shell.Settings.ShowBattery && _battery.Visible ? Visibility.Visible : Visibility.Collapsed;
         // Buttons are rebuilt so that the label setting takes effect.
         _tasks.Children.Clear();
@@ -108,8 +115,8 @@ internal sealed class TaskbarWindow : ShellWindow
 
         _content = dock;
         var root = new Grid();
-        root.Children.Add(new Frame9("taskbar", 1));
-        root.Children.Add(_tint); // The tint lies on the glass, under the buttons.
+        root.Children.Add(_fill);
+        root.Children.Add(_glass);
         root.Children.Add(dock);
         var grip = Grip.Create(Cursors.SizeNS, () => shell.Resize(bar: Grip.Bottom(this) - Grip.Pointer(this).Y), shell.EndResize);
         grip.Height = 5;
